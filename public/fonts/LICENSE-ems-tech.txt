@@ -10,7 +10,7 @@ Designer:                Kimberly Geswein, Kimberly Geswein Fonts
 Link:                    http://www.kimberlygeswein.com/
 Google font page:        https://fonts.google.com/specimen/Architects+Daughter
 
-InkMotion conversion: converted SVG glyphs to stroke JSON, inverted the Y axis,
+Ink conversion: converted SVG glyphs to stroke JSON, inverted the Y axis,
 and separated subpaths at pen lifts. The converted font remains under SIL OFL 1.1.
 
 Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)

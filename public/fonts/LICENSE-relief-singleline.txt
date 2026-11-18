@@ -4,7 +4,7 @@ Created by FontForge 20201107 at Fri Feb 14 11:47:47 2025
  By Tanguy Vanlaeys
 Copyright 2021 The Relief SingleLine Project Authors (https://github.com/isdat-type/Relief-SingleLine)
 
-InkMotion conversion: converted SVG glyphs to stroke JSON, inverted the Y axis,
+Ink conversion: converted SVG glyphs to stroke JSON, inverted the Y axis,
 and separated subpaths at pen lifts. The converted font remains under SIL OFL 1.1.
 
 # This is the official list of project authors for copyright purposes. 

@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["fonttools==4.60.1"]
 # ///
-"""Convert an open-path SVG font to InkMotion stroke JSON (development only)."""
+"""Convert an open-path SVG font to Ink stroke JSON (development only)."""
 
 import argparse
 import json

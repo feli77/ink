@@ -94,7 +94,7 @@ test('translates accessible labels, warnings, empty states and export results im
   await expect(page.getByRole('textbox', { name: '十六进制笔画颜色' })).toHaveAttribute('title', /输入 3 位或 6 位/);
   await expect(page.locator('.swatch').first()).toHaveAccessibleName('笔画颜色 #a8e6cf');
   await expect(page.locator('#text')).toHaveAttribute('placeholder', '写下一句话…');
-  await expect(page).toHaveTitle('InkMotion · 手写动画');
+  await expect(page).toHaveTitle('Ink · 手写动画');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /将英文文本/);
 
   await page.locator('#text').fill('');
@@ -203,7 +203,7 @@ test('translates loading and failed font states and retains retry behavior', asy
 test('uses browser preference order, ignores invalid saved locales and falls back to English', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'languages', { value: ['it-IT', 'fr-CA', 'de-DE'] });
-    localStorage.setItem('inkmotion.locale.v1', 'invalid');
+    localStorage.setItem('ink.locale.v1', 'invalid');
   });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr');

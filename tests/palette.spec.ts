@@ -109,7 +109,7 @@ test('shows a centered cross and clockwise inner ring, then smoothly reverses an
 });
 
 test('deletes on a completed hold, suppresses the release click and preserves an empty palette', async ({ page }) => {
-  await page.evaluate(() => localStorage.setItem('inkmotion.palette.v1', JSON.stringify(['#a8e6cf', '#dcedc1'])));
+  await page.evaluate(() => localStorage.setItem('ink.palette.v1', JSON.stringify(['#a8e6cf', '#dcedc1'])));
   await page.reload();
   const first = page.locator('#palette .swatch[data-color="#a8e6cf"]');
   await first.click();
@@ -177,7 +177,7 @@ test('supports the same short press and hold behavior from the keyboard', async 
 });
 
 test('validates saved palettes and recovers from malformed storage', async ({ page }) => {
-  await page.evaluate(() => localStorage.setItem('inkmotion.palette.v1', JSON.stringify([
+  await page.evaluate(() => localStorage.setItem('ink.palette.v1', JSON.stringify([
     '#AABBCC', '#aabbcc', '#243042', 'url(https://example.com)', '<img src=x>', null, 123,
   ])));
   await page.reload();
@@ -185,7 +185,7 @@ test('validates saved palettes and recovers from malformed storage', async ({ pa
   await expect(page.locator('#palette .swatch').first()).toHaveAttribute('data-color', '#aabbcc');
   await expect(page.locator('#palette .swatch').last()).toHaveAttribute('data-color', '#243042');
   await expect(page.locator('#palette img')).toHaveCount(0);
-  await page.evaluate(() => localStorage.setItem('inkmotion.palette.v1', '{broken'));
+  await page.evaluate(() => localStorage.setItem('ink.palette.v1', '{broken'));
   await page.reload();
   await expect(page.locator('#palette .swatch')).toHaveCount(5);
   await expect(page.locator('#export')).toBeEnabled();

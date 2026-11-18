@@ -1,11 +1,11 @@
-Italianno variable-width stroke data for InkMotion
+Italianno variable-width stroke data for Ink
 
 Original typeface: Italianno by Robert Leuschke / The Italianno Project Authors.
 Font source: https://github.com/google/fonts/tree/main/ofl/italianno
 Stroke extraction: Tegaki by Gokhan Kurt, MIT license (LICENSE-Tegaki.txt).
 Pinned stroke source: https://github.com/gkurt/tegaki/tree/32654a4cfb0fa6a2873264cf693316acd59d1627/packages/renderer/fonts/italianno
 
-InkMotion modifications: converted glyph keys to Unicode codepoints; added
+Ink modifications: converted glyph keys to Unicode codepoints; added
 centerline SVG paths and the source font's units, space advance, character
 advances and side bearings; retained sampled widths and elliptic terminals. The underlying font geometry remains
 under SIL OFL 1.1 below.

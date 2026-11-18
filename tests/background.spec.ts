@@ -121,10 +121,10 @@ test('protects transparency from pointer and keyboard holds even when all other 
 
 test('validates saved backgrounds and always restores the protected transparent option', async ({ page }) => {
   await page.evaluate(() => {
-    localStorage.setItem('inkmotion.background-palette.v1', JSON.stringify([
+    localStorage.setItem('ink.background-palette.v1', JSON.stringify([
       'transparent', '#AABBCC', '#aabbcc', '<img src=x>', 'url(https://example.com)', null, 123,
     ]));
-    localStorage.setItem('inkmotion.draft.v1', JSON.stringify({ settings: { background: '#AABBCC' } }));
+    localStorage.setItem('ink.draft.v1', JSON.stringify({ settings: { background: '#AABBCC' } }));
   });
   await page.reload();
   await expect(page.locator('#background-palette .swatch')).toHaveCount(2);
@@ -132,8 +132,8 @@ test('validates saved backgrounds and always restores the protected transparent 
   await expect(page.locator('#drawing > svg > rect')).toHaveAttribute('fill', '#aabbcc');
   await expect(page.locator('#background-palette img')).toHaveCount(0);
   await page.evaluate(() => {
-    localStorage.setItem('inkmotion.background-palette.v1', '{broken');
-    localStorage.setItem('inkmotion.draft.v1', JSON.stringify({ settings: { background: 'url(https://example.com)' } }));
+    localStorage.setItem('ink.background-palette.v1', '{broken');
+    localStorage.setItem('ink.draft.v1', JSON.stringify({ settings: { background: 'url(https://example.com)' } }));
   });
   await page.reload();
   await expect(page.locator('#background-palette .swatch')).toHaveCount(3);

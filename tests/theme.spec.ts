@@ -20,7 +20,7 @@ test('follows system theme changes until a manual choice is saved and restores i
   await toggle.click();
   await expect(root).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('#theme-toggle')).toBeFocused();
-  expect(await page.evaluate(() => localStorage.getItem('inkmotion.theme.v1'))).toBe('light');
+  expect(await page.evaluate(() => localStorage.getItem('ink.theme.v1'))).toBe('light');
   await page.reload();
   await expect(root).toHaveAttribute('data-theme', 'light');
   await page.locator('#theme-toggle').press('Enter');
@@ -33,7 +33,7 @@ test('follows system theme changes until a manual choice is saved and restores i
 
 test('ignores an invalid saved theme and keeps switching usable when storage is unavailable', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('inkmotion.theme.v1', 'invalid');
+    localStorage.setItem('ink.theme.v1', 'invalid');
     Storage.prototype.setItem = () => { throw new Error('Storage unavailable'); };
   });
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -80,7 +80,7 @@ test('blends transparent previews into either theme without changing artwork, pl
   const drawing = (await svg.elementHandle())!;
   const artwork = await svg.innerHTML();
   const time = await svg.evaluate((element: SVGSVGElement) => element.getCurrentTime());
-  const draft = await page.evaluate(() => localStorage.getItem('inkmotion.draft.v1'));
+  const draft = await page.evaluate(() => localStorage.getItem('ink.draft.v1'));
   await expect(svg.locator(':scope > rect')).toHaveCount(0);
   await page.locator('#theme-toggle').click();
   await expect(svg.locator(':scope > rect')).toHaveCount(0);
@@ -89,7 +89,7 @@ test('blends transparent previews into either theme without changing artwork, pl
   expect(await drawing.evaluate(element => element === document.querySelector('#drawing > svg'))).toBe(true);
   expect(await svg.innerHTML()).toBe(artwork);
   expect(await svg.evaluate((element: SVGSVGElement) => element.getCurrentTime())).toBeCloseTo(time, 3);
-  expect(await page.evaluate(() => localStorage.getItem('inkmotion.draft.v1'))).toBe(draft);
+  expect(await page.evaluate(() => localStorage.getItem('ink.draft.v1'))).toBe(draft);
   await expect(page.locator('#text')).toHaveValue('Keep these colors');
   await expect(page.locator('#color-value')).toHaveValue('#123456');
   await expect(page.locator('#background-value')).toHaveValue('透明');

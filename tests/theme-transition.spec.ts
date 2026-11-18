@@ -164,7 +164,7 @@ test('honors rapid repeated clicks and cleans up interrupted animations', async 
   });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('html')).not.toHaveClass(/theme-transition/);
-  expect(await page.evaluate(() => localStorage.getItem('inkmotion.theme.v1'))).toBe('dark');
+  expect(await page.evaluate(() => localStorage.getItem('ink.theme.v1'))).toBe('dark');
   await page.locator('#text').fill('Still editable');
   await expect(page.locator('#drawing title')).toHaveText('Still editable');
   expect(await page.evaluate(() => document.getAnimations().filter(animation =>

@@ -10,8 +10,8 @@ test.beforeEach(async ({ page }) => {
 test('editing updates preview, settings, playback and SVG downloads', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.locator('#text').fill('Hello, InkMotion!\nWrite it slowly.');
-  await expect(page.locator('#drawing title')).toHaveText('Hello, InkMotion!\nWrite it slowly.');
+  await page.locator('#text').fill('Hello, Ink!\nWrite it slowly.');
+  await expect(page.locator('#drawing title')).toHaveText('Hello, Ink!\nWrite it slowly.');
   const drawing = page.locator('#drawing > svg');
   await drawing.evaluate((svg: SVGSVGElement) => {
     svg.pauseAnimations();
@@ -29,12 +29,12 @@ test('editing updates preview, settings, playback and SVG downloads', async ({ p
   const downloadEvent = page.waitForEvent('download');
   await page.locator('#export').click();
   const download = await downloadEvent;
-  expect(download.suggestedFilename()).toBe('inkmotion-animated.svg');
+  expect(download.suggestedFilename()).toBe('ink-animated.svg');
   const stream = await download.createReadStream();
   let data = '';
   for await (const chunk of stream!) data += chunk.toString();
   expect(data).toContain('<animate');
-  expect(data).toContain('Hello, InkMotion!');
+  expect(data).toContain('Hello, Ink!');
   expect(data).toContain('stroke="#ff677d"');
   expect(data).not.toContain('<rect');
   expect(data).not.toContain('<script');
@@ -117,7 +117,7 @@ test('smooth looping locks playback and preserves its always-visible settings af
 
 test('older drafts with erasing on and looping off restore with looping enabled in preview and export', async ({ page }) => {
   await page.evaluate(() => {
-    localStorage.setItem('inkmotion.draft.v1', JSON.stringify({
+    localStorage.setItem('ink.draft.v1', JSON.stringify({
       text: 'Old draft', settings: { erase: true, loop: false },
     }));
   });
@@ -209,7 +209,7 @@ for (const format of ['png', 'gif']) {
     const downloadEvent = page.waitForEvent('download');
     await page.locator(`#export-${format}`).click();
     const download = await downloadEvent;
-    expect(download.suggestedFilename()).toBe(`inkmotion-${format === 'png' ? 'static' : 'animated'}.${format}`);
+    expect(download.suggestedFilename()).toBe(`ink-${format === 'png' ? 'static' : 'animated'}.${format}`);
     await download.saveAs(testInfo.outputPath(`handwriting.${format}`));
     expect(await download.failure()).toBeNull();
     const stream = await download.createReadStream();
@@ -254,7 +254,7 @@ test('video downloads and leaves the success status empty', async ({ page }, tes
   await button.click();
   await expect(button).toHaveAttribute('aria-busy', 'true');
   const download = await downloadEvent;
-  expect(download.suggestedFilename()).toBe('inkmotion-animated.mp4');
+  expect(download.suggestedFilename()).toBe('ink-animated.mp4');
   await download.saveAs(testInfo.outputPath('handwriting.mp4'));
   expect(await download.failure()).toBeNull();
   const stream = await download.createReadStream();
@@ -290,7 +290,7 @@ test('video download falls back to a correctly named WebM when MP4 recording is 
   const downloadEvent = page.waitForEvent('download');
   await page.locator('#export-video').click();
   const download = await downloadEvent;
-  expect(download.suggestedFilename()).toBe('inkmotion-animated.webm');
+  expect(download.suggestedFilename()).toBe('ink-animated.webm');
   expect(await download.failure()).toBeNull();
   const stream = await download.createReadStream();
   const chunks = [];
@@ -653,4 +653,40 @@ test('a failed font request can be retried', async ({ page }) => {
   await page.locator('#retry').click();
   await expect(page.locator('#export')).toBeEnabled();
   await expect(page.locator('#retry')).toBeHidden();
+});
+
+test('migrates legacy storage keys without overwriting newer entries', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.clear();
+    localStorage.setItem('inkmotion.theme.v1', 'dark');
+    localStorage.setItem('inkmotion.locale.v1', 'en');
+    localStorage.setItem('inkmotion.palette.v1', JSON.stringify(['#123456']));
+    localStorage.setItem('inkmotion.background-palette.v1', JSON.stringify(['#abcdef']));
+    localStorage.setItem('inkmotion.draft.v1', JSON.stringify({ text: 'Migrated draft' }));
+    localStorage.setItem('ink.theme.v1', 'light');
+  });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('#text')).toHaveValue('Migrated draft');
+  await expect(page.locator('#palette .swatch')).toHaveCount(1);
+  await expect(page.locator('#palette .swatch')).toHaveAttribute('data-color', '#123456');
+  await expect(page.locator('#background-palette .swatch')).toHaveCount(2);
+  await expect(page.locator('#background-palette [data-color="#abcdef"]')).toHaveCount(1);
+  const storage = await page.evaluate(() => ({
+    theme: localStorage.getItem('ink.theme.v1'),
+    locale: localStorage.getItem('ink.locale.v1'),
+    palette: localStorage.getItem('ink.palette.v1'),
+    backgroundPalette: localStorage.getItem('ink.background-palette.v1'),
+    draft: localStorage.getItem('ink.draft.v1'),
+    legacyLocale: localStorage.getItem('inkmotion.locale.v1'),
+    legacyDraft: localStorage.getItem('inkmotion.draft.v1'),
+  }));
+  expect(storage.theme).toBe('light');
+  expect(storage.locale).toBe('en');
+  expect(storage.palette).toBe('["#123456"]');
+  expect(storage.backgroundPalette).toBe('["#abcdef"]');
+  expect(storage.draft).toContain('Migrated draft');
+  expect(storage.legacyLocale).toBeNull();
+  expect(storage.legacyDraft).toBeNull();
 });

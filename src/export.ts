@@ -168,10 +168,10 @@ export function exportSvg(scene: Scene, mode: ExportMode = 'animated', time?: nu
     : `  <rect width="${width}" height="${height}" fill="${color(scene.settings.background, '#ffffff')}"/>\n`;
 
   return '<?xml version="1.0" encoding="UTF-8"?>\n'
-    + `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="inkmotion-title inkmotion-desc">\n`
-    + `  <title id="inkmotion-title">${xml(title)}</title>\n`
-    + `  <desc id="inkmotion-desc">${xml(t(mode === 'animated' ? 'export.animatedDescription' : 'export.staticDescription', { font: font.name, source: font.source.name }))}</desc>\n`
-    + `  <metadata>Created with InkMotion. Font paths: ${xml(font.name)} from ${xml(font.source.name)}, ${xml(font.source.url)}.</metadata>\n`
+    + `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="ink-title ink-desc">\n`
+    + `  <title id="ink-title">${xml(title)}</title>\n`
+    + `  <desc id="ink-desc">${xml(t(mode === 'animated' ? 'export.animatedDescription' : 'export.staticDescription', { font: font.name, source: font.source.name }))}</desc>\n`
+    + `  <metadata>Created with Ink. Font paths: ${xml(font.name)} from ${xml(font.source.name)}, ${xml(font.source.url)}.</metadata>\n`
     + background
     + `  <g fill="none" stroke="${ink}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">\n`
     + scene.strokes.map((stroke) => pathSvg(stroke, scene, mode, timeline, time)).join('')
@@ -216,7 +216,7 @@ export async function downloadExport(scene: Scene, formatId = 'svg', mode: Expor
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `inkmotion-${resolvedMode}.${adapter.extension}`;
+  anchor.download = `ink-${resolvedMode}.${adapter.extension}`;
   anchor.hidden = true;
   document.body.append(anchor);
   try {

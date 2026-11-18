@@ -27,7 +27,7 @@ for (const definition of sampledFonts) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     await expect(page.locator('#export')).toBeEnabled();
-    await page.locator('#text').fill('Hello, InkMotion!\nWrite 123.');
+    await page.locator('#text').fill('Hello, Ink!\nWrite 123.');
     await page.locator('#font').selectOption(definition.id);
     await expect(page.locator('#export')).toBeEnabled();
     await expect(page.locator('#font option:checked')).toContainText(definition.name);

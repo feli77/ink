@@ -1,4 +1,4 @@
-"""Convert Tegaki's sampled widths to InkMotion JSON (development only)."""
+"""Convert Tegaki's sampled widths to Ink JSON (development only)."""
 
 import argparse
 import json

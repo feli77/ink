@@ -1,3 +1,5 @@
+import { readStorage } from './storage';
+
 const zhCN = {
   'app.title': '手写动画',
   'app.description': '输入文字，转换为手写动画',
@@ -713,7 +715,7 @@ const dictionaries: Record<Locale, Messages> = {
   },
 };
 
-const localeStorageKey = 'inkmotion.locale.v1';
+const localeStorageKey = 'ink.locale.v1';
 let currentLocale: Locale = 'en';
 
 export function getLocale(): Locale {
@@ -738,7 +740,7 @@ export function resolveLocale(preferences: readonly string[]): Locale {
 
 export function getPreferredLocale(): Locale {
   try {
-    const saved = localStorage.getItem(localeStorageKey);
+    const saved = readStorage(localeStorageKey, 'inkmotion.locale.v1');
     const match = locales.find(locale => locale.code === saved);
     if (match) return match.code;
   } catch { /* Browser language detection still works when storage is unavailable. */ }
@@ -748,7 +750,7 @@ export function getPreferredLocale(): Locale {
 export function setLocale(locale: Locale, persist = true): void {
   currentLocale = locale;
   document.documentElement.lang = locale;
-  document.title = `InkMotion · ${t('app.title')}`;
+  document.title = `Ink · ${t('app.title')}`;
   document.querySelector<HTMLMetaElement>('meta[name="description"]')?.setAttribute('content', t('app.metaDescription'));
   if (persist) {
     try { localStorage.setItem(localeStorageKey, locale); } catch { /* Nonessential. */ }

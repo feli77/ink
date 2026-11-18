@@ -6,16 +6,17 @@ import { fonts } from './fonts';
 import { getSelectChevron, icons } from './icons';
 import { getLocale, getPreferredLocale, locales, setLocale, t } from './i18n';
 import { bindPaletteHold } from './palette';
+import { readStorage } from './storage';
 import { animateThemeChange } from './theme';
 import type { MessageKey } from './i18n';
 import type { FontData, RenderSettings, Scene } from './types';
 
 setLocale(getPreferredLocale(), false);
-const themeStorageKey = 'inkmotion.theme.v1';
+const themeStorageKey = 'ink.theme.v1';
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
 let preferredTheme: 'light' | 'dark' | undefined;
 try {
-  const saved = localStorage.getItem(themeStorageKey);
+  const saved = readStorage(themeStorageKey, 'inkmotion.theme.v1');
   if (saved === 'light' || saved === 'dark') preferredTheme = saved;
 } catch { /* Follow the system theme when storage is unavailable. */ }
 
@@ -76,7 +77,7 @@ function normalizeNumericValue(key: NumericSetting, value: number): number {
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <header class="header">
-    <a class="brand" href="./" aria-label="InkMotion">${icons.pen}<span>InkMotion<span class="brand-dot">.</span></span></a>
+    <a class="brand" href="./" aria-label="Ink">${icons.pen}<span>Ink<span class="brand-dot">.</span></span></a>
     <div class="header-actions">
       <button id="theme-toggle" class="header-control" type="button"></button>
       <div class="language-switcher">
@@ -194,10 +195,11 @@ const exportButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.
 const videoSupported = Boolean(getVideoMimeType());
 if (!videoSupported) $('export-video').setAttribute('data-i18n-title', 'export.videoUnsupported');
 const colorControls = colorKeys.map(key => {
-  const storageKey = key === 'color' ? 'inkmotion.palette.v1' : 'inkmotion.background-palette.v1';
+  const storageKey = key === 'color' ? 'ink.palette.v1' : 'ink.background-palette.v1';
+  const legacyKey = key === 'color' ? 'inkmotion.palette.v1' : 'inkmotion.background-palette.v1';
   let palette = key === 'color' ? ['#a8e6cf', '#dcedc1', '#ffd3b6', '#ffaaa5', '#ff677d'] : ['#000000', '#ffffff'];
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
+    const saved: unknown = JSON.parse(readStorage(storageKey, legacyKey) ?? 'null');
     if (Array.isArray(saved)) {
       palette = [...new Set(saved.filter((color): color is string => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)).map(color => color.toLowerCase()))];
     }
@@ -219,10 +221,10 @@ const defaults: RenderSettings = {
 };
 let settings = { ...defaults };
 let text = 'Make something\nworth remembering.';
-const storageKey = 'inkmotion.draft.v1';
+const storageKey = 'ink.draft.v1';
 
 try {
-  const draft = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
+  const draft = JSON.parse(readStorage(storageKey, 'inkmotion.draft.v1') ?? 'null');
   if (draft) {
     if (typeof draft.text === 'string') text = draft.text;
     const saved = draft.settings ?? {};

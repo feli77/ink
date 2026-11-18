@@ -8,7 +8,7 @@ test.use({ locale: 'zh-CN', reducedMotion: 'reduce' });
 
 test('removed EMS draft fonts fall back to Satisfy while keeping text and settings', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('inkmotion.draft.v1', JSON.stringify({
+    localStorage.setItem('ink.draft.v1', JSON.stringify({
       text: 'Keep this draft.',
       settings: { fontId: 'ems-allure', fontSize: 64, color: '#123456' },
     }));
@@ -30,7 +30,7 @@ test('removed EMS draft fonts fall back to Satisfy while keeping text and settin
 
 for (const definition of fonts.slice(1).filter(font => font.source.name !== 'Tegaki')) {
   test(`${definition.name} switches preview and SVG exports to its strokes and survives reload`, async ({ page }) => {
-    const text = 'Hello, InkMotion!\nWrite 123.';
+    const text = 'Hello, Ink!\nWrite 123.';
     const font: FontData = JSON.parse(readFileSync(`public${definition.url}`, 'utf8'));
     const paths = [...text].flatMap(character => font.c[String(character.codePointAt(0))]?.paths.map(path => path.d) ?? []);
     await page.goto('/');
