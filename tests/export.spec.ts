@@ -66,6 +66,110 @@ test('exports safe, standalone static SVG including special characters and empty
   expect(result.svg).not.toContain('<script>');
 });
 
+test('ink gradients share canvas coordinates across brush strokes and cover selected text', async ({ page }) => {
+  const result = await page.evaluate(async input => {
+    const exportModule = '/src/export.ts';
+    const brushModule = '/src/brush.ts';
+    const { exportFormats } = await import(exportModule);
+    const { createBrush } = await import(brushModule);
+    const inkGradient = { from: '#ff0000', to: '#0000ff', angle: 90 };
+    const styled = {
+      ...input,
+      settings: { ...input.settings, inkGradient },
+      inkGradients: [{ id: 'selection', gradient: inkGradient, bounds: { x: 125, y: 84, width: 50, height: 12 } }],
+      fontIds: ['satisfy', 'caveat'],
+      strokes: [
+        { ...input.strokes[0], origin: { x: 20, y: 40 } },
+        {
+          ...input.strokes[1],
+          transform: 'translate(20 70) scale(0.75)',
+          origin: { x: 20, y: 70 },
+          appearance: { scale: 0.75, strokeWidth: 6, color: input.settings.color, inkGradient },
+          brush: createBrush([[0, 0, 8], [100, 0, 8]], [], 1),
+        },
+        {
+          ...input.strokes[0],
+          transform: 'translate(125 90) scale(0.5)',
+          origin: { x: 125, y: 90 },
+          appearance: { scale: 0.5, strokeWidth: 6, color: input.settings.color, inkGradient, gradientId: 'selection' },
+        },
+      ],
+    };
+    const blob = await exportFormats.png.serialize(styled, 'static');
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = styled.width;
+    canvas.height = styled.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const pixel = (x: number, y: number) => [...context.getImageData(x, y, 1, 1).data];
+    const svg = await exportFormats.svg.serialize(styled, 'static');
+    const source = new DOMParser().parseFromString(await svg.text(), 'image/svg+xml');
+    return {
+      regular: pixel(50, 40),
+      brush: pixel(50, 70),
+      selectionStart: pixel(128, 90),
+      selectionEnd: pixel(172, 90),
+      metadata: source.querySelector('metadata')?.textContent,
+    };
+  }, scene);
+
+  expect(Math.abs(result.regular[0] - 201)).toBeLessThanOrEqual(1);
+  expect(Math.abs(result.regular[2] - 54)).toBeLessThanOrEqual(1);
+  result.brush.forEach((channel, index) => expect(Math.abs(channel - result.regular[index])).toBeLessThanOrEqual(1));
+  expect(result.selectionStart[0]).toBeGreaterThan(220);
+  expect(result.selectionEnd[2]).toBeGreaterThan(220);
+  expect(result.metadata).toContain('Satisfy');
+  expect(result.metadata).toContain('Caveat');
+});
+
+test('embeds uploaded images above a background gradient in SVG and raster frames', async ({ page }) => {
+  const result = await page.evaluate(async input => {
+    const exportModule = '/src/export.ts';
+    const rasterModule = '/src/raster.ts';
+    const { exportSvg } = await import(exportModule);
+    const { createCanvas, drawSvg, createFrameRenderer } = await import(rasterModule);
+    const asset = document.createElement('canvas');
+    asset.width = input.width;
+    asset.height = input.height;
+    const assetContext = asset.getContext('2d')!;
+    assetContext.fillStyle = '#ff8800';
+    assetContext.fillRect(0, 0, 80, 120);
+    const backgroundImage = asset.toDataURL();
+    const styled = {
+      ...input,
+      settings: { ...input.settings, backgroundImage, backgroundGradient: { from: '#ff0000', to: '#0000ff', angle: 90 } },
+    };
+    const svg = exportSvg(styled, 'animated', 0.5);
+    const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const canvas = createCanvas(styled);
+    const context = canvas.getContext('2d')!;
+    const samples = () => [[10, 10], [230, 10], [40, 40]].map(([x, y]) => [...context.getImageData(x, y, 1, 1).data]);
+    await drawSvg(context, svg);
+    const embedded = samples();
+    const draw = await createFrameRenderer(styled, context);
+    await draw('animated', 0.5);
+    const cached = samples();
+    const unsafe = exportSvg({ ...styled, settings: { ...styled.settings, backgroundImage: 'data:image/svg+xml;base64,PHN2Zy8+' } }, 'static');
+    return {
+      embedded,
+      cached,
+      image: parsed.querySelector('image')?.getAttribute('href') === backgroundImage,
+      fit: parsed.querySelector('image')?.getAttribute('preserveAspectRatio'),
+      unsafeImage: unsafe.includes('<image'),
+    };
+  }, scene);
+
+  expect(result.image).toBe(true);
+  expect(result.fit).toBe('xMidYMid slice');
+  expect(result.embedded[0]).toEqual([255, 136, 0, 255]);
+  expect(result.embedded[1][2]).toBeGreaterThan(230);
+  expect(result.embedded[2]).toEqual([36, 48, 66, 255]);
+  expect(result.cached).toEqual(result.embedded);
+  expect(result.unsafeImage).toBe(false);
+});
+
 test('single playback hides waiting strokes and keeps the completed drawing', async ({ page }) => {
   const states = await page.evaluate(async (input) => {
     const moduleUrl = '/src/export.ts';

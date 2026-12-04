@@ -93,6 +93,88 @@ test('normalization, unsupported reporting and speed have predictable results', 
   expect(result.ordered).toBe(true);
 });
 
+test('mixed fonts share a baseline while inline size, width and speed stay local', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { loadFont, createScene } = await import('/src/engine.ts');
+    const [satisfy, caveat] = await Promise.all([loadFont('/fonts/satisfy.json'), loadFont('/fonts/caveat.json')]);
+    const settings = {
+      fontId: 'satisfy', fontSize: 56, strokeWidth: 1.8, speed: 1,
+      color: '#252832', lineHeight: 1.65, alignment: 'left' as const,
+      background: 'transparent', loop: false, width: 480, padding: 24,
+    };
+    const inline = { fontId: 'caveat', fontSize: 88, strokeWidth: 3.6, speed: 2, color: '#993355' };
+    const scene = createScene(satisfy, 'ABA', settings, {
+      runs: [{ start: 1, end: 2, style: inline }],
+      paragraphs: [],
+    }, id => id === 'caveat' ? caveat : undefined);
+    const plain = createScene(satisfy, 'A', settings).strokes;
+    const brush = createScene(caveat, 'B', { ...settings, ...inline }).strokes;
+    const strokeTimes = (strokes: typeof plain) => strokes.map(stroke => stroke.end - stroke.start);
+    return {
+      baselines: [...new Set(scene.strokes.map(stroke => stroke.transform.match(/^translate\([^ ]+ ([^)]+)\)/)![1]))],
+      fonts: scene.fontIds,
+      plainTimes: strokeTimes(scene.strokes.filter(stroke => !stroke.appearance)),
+      expectedPlainTimes: [...strokeTimes(plain), ...strokeTimes(plain)],
+      brushTimes: strokeTimes(scene.strokes.filter(stroke => stroke.brush)),
+      expectedBrushTimes: strokeTimes(brush),
+      brushAppearances: scene.strokes.filter(stroke => stroke.brush).map(stroke => stroke.appearance),
+      expectedScale: inline.fontSize / caveat.p.tf,
+    };
+  });
+  expect(result.baselines).toHaveLength(1);
+  expect(result.fonts).toEqual(['satisfy', 'caveat']);
+  expect(result.plainTimes).toHaveLength(result.expectedPlainTimes.length);
+  result.plainTimes.forEach((duration, index) => expect(duration).toBeCloseTo(result.expectedPlainTimes[index], 10));
+  expect(result.brushTimes).toHaveLength(result.expectedBrushTimes.length);
+  result.brushTimes.forEach((duration, index) => expect(duration).toBeCloseTo(result.expectedBrushTimes[index], 10));
+  for (const appearance of result.brushAppearances) {
+    expect(appearance).toMatchObject({ color: '#993355', strokeWidth: 3.6, scale: result.expectedScale });
+  }
+});
+
+test('paragraph alignment follows wrapped lines and inline offsets survive normalization', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { loadFont, createScene } = await import('/src/engine.ts');
+    const font = await loadFont('/fonts/satisfy.json');
+    const settings = {
+      fontId: 'satisfy', fontSize: 48, strokeWidth: 1.8, speed: 1,
+      color: '#252832', lineHeight: 1.65, alignment: 'left' as const,
+      background: 'transparent', loop: false, width: 240, padding: 24,
+    };
+    const input = '🙂… Alpha Beta Gamma\r\nBottom';
+    const left = createScene(font, input, settings);
+    const mixed = createScene(font, input, settings, {
+      runs: [{ start: 2, end: 3, style: { color: '#993355' } }],
+      paragraphs: [{ index: 0, alignment: 'right' }],
+    });
+    const firstXByLine = (scene: typeof left) => {
+      const positions = new Map<number, number>();
+      for (const stroke of scene.strokes) {
+        const [, x, y] = stroke.transform.match(/^translate\(([^ ]+) ([^)]+)\)/)!;
+        if (!positions.has(Number(y))) positions.set(Number(y), Number(x));
+      }
+      return [...positions.values()];
+    };
+    const dots = createScene(font, '...', settings).strokes.map(stroke => stroke.d);
+    return {
+      starts: firstXByLine(left),
+      alignedStarts: firstXByLine(mixed),
+      time: left.duration,
+      alignedTime: mixed.duration,
+      unsupported: mixed.unsupported,
+      styled: mixed.strokes.filter(stroke => stroke.appearance?.color === '#993355').map(stroke => stroke.d),
+      dots,
+    };
+  });
+  expect(result.starts.length).toBeGreaterThan(2);
+  expect(result.alignedStarts).toHaveLength(result.starts.length);
+  result.starts.slice(0, -1).forEach((start, index) => expect(result.alignedStarts[index]).toBeGreaterThan(start));
+  expect(result.alignedStarts.at(-1)).toBe(result.starts.at(-1));
+  expect(result.alignedTime).toBe(result.time);
+  expect(result.unsupported).toEqual(['🙂']);
+  expect(result.styled).toEqual(result.dots);
+});
+
 test('SVG transport pauses, seeks, restarts and holds a completed loop', async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { loadFont, createScene, renderScene, Player } = await import('/src/engine.ts');

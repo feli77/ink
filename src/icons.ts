@@ -1,4 +1,7 @@
-import { Check, ChevronDown, createElement, Download, Eraser, Languages, Moon, Palette, Plus, Repeat2, RotateCcw, SlidersHorizontal, Sun, TextAlignCenter, TextAlignEnd, TextAlignStart, Type, X } from 'lucide';
+import {
+  Check, ChevronDown, createElement, Download, Eraser, ImagePlus, Languages, Moon, Palette, Pause, Play,
+  Plus, Repeat2, RotateCcw, ScanLine, SlidersHorizontal, Sun, TextAlignCenter, TextAlignEnd, TextAlignStart, Type, X,
+} from 'lucide';
 import type { IconNode, SVGProps } from 'lucide';
 
 function iconSvg(node: IconNode, attributes: SVGProps = {}): string {
@@ -20,6 +23,10 @@ export const icons = {
   palette: iconSvg(Palette),
   plus: iconSvg(Plus),
   replay: iconSvg(RotateCcw),
+  play: iconSvg(Play),
+  pause: iconSvg(Pause),
+  canvas: iconSvg(ScanLine),
+  image: iconSvg(ImagePlus),
   repeat: iconSvg(Repeat2),
   eraser: iconSvg(Eraser),
   download: iconSvg(Download),

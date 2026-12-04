@@ -10,11 +10,15 @@ test('follows system theme changes until a manual choice is saved and restores i
   await expect(root).toHaveAttribute('data-theme', 'dark');
   await expect(root).toHaveCSS('color-scheme', 'dark');
   await expect(toggle.locator('svg')).toHaveAttribute('aria-hidden', 'true');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#17191c');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
+    'content', await root.evaluate(element => getComputedStyle(element).getPropertyValue('--background').trim()),
+  );
 
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(root).toHaveAttribute('data-theme', 'light');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f5f5f5');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
+    'content', await root.evaluate(element => getComputedStyle(element).getPropertyValue('--background').trim()),
+  );
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(root).toHaveAttribute('data-theme', 'dark');
   await toggle.click();
@@ -70,7 +74,7 @@ test('translates the theme action and tooltip when the language or theme changes
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
-test('blends transparent previews into either theme without changing artwork, playback, draft settings or exports', async ({ page }) => {
+test('shows transparent artwork over the preview checkerboard in both themes and preserves playback, drafts and exports', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await page.locator('#text').fill('Keep these colors');
@@ -82,7 +86,9 @@ test('blends transparent previews into either theme without changing artwork, pl
   const time = await svg.evaluate((element: SVGSVGElement) => element.getCurrentTime());
   const draft = await page.evaluate(() => localStorage.getItem('ink.draft.v1'));
   await expect(svg.locator(':scope > rect')).toHaveCount(0);
+  await expect(page.locator('#paper')).toHaveCSS('background-image', /repeating-conic-gradient/);
   await page.locator('#theme-toggle').click();
+  await expect(page.locator('#paper')).toHaveCSS('background-image', /repeating-conic-gradient/);
   await expect(svg.locator(':scope > rect')).toHaveCount(0);
   await expect(svg).toHaveCSS('background-image', 'none');
   await expect(svg).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');

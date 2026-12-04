@@ -70,8 +70,8 @@ const zhCN = {
   'export.staticDescription': '手写文字。字体路径来源：{source} / {font}。',
 } as const;
 
-export type MessageKey = keyof typeof zhCN;
-export type Messages = Record<MessageKey, string>;
+type MessageKeyBase = keyof typeof zhCN;
+export type Messages = Record<MessageKeyBase, string>;
 
 // Native names keep the language menu readable in every interface language.
 export const locales = [
@@ -88,6 +88,87 @@ export const locales = [
 ] as const;
 
 export type Locale = typeof locales[number]['code'];
+
+const studioKeys = [
+  'studio.inspector', 'studio.defaults', 'studio.selection', 'studio.editDefaults', 'studio.editSelection',
+  'studio.selectText', 'studio.clearFormatting', 'studio.mixed', 'studio.inkGradient', 'studio.backgroundGradient',
+  'studio.useGradient', 'studio.gradientStart', 'studio.gradientEnd', 'studio.gradientAngle',
+  'studio.backgroundImage', 'studio.chooseImage', 'studio.removeImage', 'studio.imageFailed', 'studio.imageStorageFailed',
+  'studio.play', 'studio.pause', 'studio.playhead', 'studio.canvasSize',
+] as const;
+type StudioKey = typeof studioKeys[number];
+export type MessageKey = MessageKeyBase | StudioKey;
+type TranslationTuple<Keys extends readonly string[]> = { [Index in keyof Keys]: string };
+const studioCopy: Record<Locale, TranslationTuple<typeof studioKeys>> = {
+  'zh-CN': [
+    '属性', '全文默认样式', '已选 {count} 个字符', '编辑默认样式', '编辑选区',
+    '选中文字后可设置局部样式。', '清除格式', '混合', '笔画渐变', '背景渐变',
+    '使用渐变', '起始颜色', '结束颜色', '角度（°）', '背景图片', '选择图片', '移除',
+    '无法读取图片，请选择其他图片。', '背景图片未能保存到此浏览器。', '播放', '暂停', '播放进度', '{width} × {height} 像素',
+  ],
+  'zh-TW': [
+    '屬性', '全文預設樣式', '已選取 {count} 個字元', '編輯預設樣式', '編輯選取範圍',
+    '選取文字後可設定局部樣式。', '清除格式', '混合', '筆畫漸層', '背景漸層',
+    '使用漸層', '起始色彩', '結束色彩', '角度（°）', '背景圖片', '選擇圖片', '移除',
+    '無法讀取圖片，請選擇其他圖片。', '背景圖片未能儲存到此瀏覽器。', '播放', '暫停', '播放進度', '{width} × {height} 像素',
+  ],
+  en: [
+    'Properties', 'Document defaults', '{count} selected', 'Edit defaults', 'Edit selection',
+    'Select text to style it individually.', 'Clear formatting', 'Mixed', 'Ink gradient', 'Background gradient',
+    'Use gradient', 'Start color', 'End color', 'Angle (°)', 'Background image', 'Choose image', 'Remove',
+    'Could not read this image. Choose another image.', 'Could not save the background image in this browser.',
+    'Play', 'Pause', 'Playback position', '{width} × {height} px',
+  ],
+  es: [
+    'Propiedades', 'Estilo predeterminado', 'Selección de {count}', 'Editar estilo global', 'Editar selección',
+    'Selecciona texto para darle un estilo propio.', 'Quitar formato', 'Mixto', 'Degradado de tinta', 'Degradado de fondo',
+    'Usar degradado', 'Color inicial', 'Color final', 'Ángulo (°)', 'Imagen de fondo', 'Elegir imagen', 'Quitar',
+    'No se pudo leer la imagen. Elige otra.', 'No se pudo guardar la imagen de fondo en este navegador.',
+    'Reproducir', 'Pausar', 'Posición de reproducción', '{width} × {height} px',
+  ],
+  fr: [
+    'Propriétés', 'Style par défaut', 'Sélection de {count}', 'Modifier le style global', 'Modifier la sélection',
+    'Sélectionnez du texte pour le mettre en forme.', 'Effacer la mise en forme', 'Mixte', 'Dégradé d’encre', 'Dégradé de fond',
+    'Utiliser un dégradé', 'Couleur de départ', 'Couleur de fin', 'Angle (°)', 'Image de fond', 'Choisir une image', 'Retirer',
+    'Impossible de lire cette image. Choisissez-en une autre.', 'Impossible d’enregistrer l’image de fond dans ce navigateur.',
+    'Lire', 'Suspendre', 'Position de lecture', '{width} × {height} px',
+  ],
+  de: [
+    'Eigenschaften', 'Dokumentstandard', '{count} ausgewählt', 'Standard bearbeiten', 'Auswahl bearbeiten',
+    'Wähle Text aus, um ihn individuell zu gestalten.', 'Formatierung löschen', 'Gemischt', 'Tintenverlauf', 'Hintergrundverlauf',
+    'Verlauf verwenden', 'Startfarbe', 'Endfarbe', 'Winkel (°)', 'Hintergrundbild', 'Bild auswählen', 'Entfernen',
+    'Das Bild konnte nicht gelesen werden. Wähle ein anderes.', 'Das Hintergrundbild konnte im Browser nicht gespeichert werden.',
+    'Abspielen', 'Pausieren', 'Wiedergabeposition', '{width} × {height} px',
+  ],
+  'pt-BR': [
+    'Propriedades', 'Estilo padrão', 'Seleção de {count}', 'Editar estilo global', 'Editar seleção',
+    'Selecione um trecho para aplicar um estilo próprio.', 'Limpar formatação', 'Misto', 'Gradiente da tinta', 'Gradiente de fundo',
+    'Usar gradiente', 'Cor inicial', 'Cor final', 'Ângulo (°)', 'Imagem de fundo', 'Escolher imagem', 'Remover',
+    'Não foi possível ler a imagem. Escolha outra.', 'Não foi possível salvar a imagem de fundo neste navegador.',
+    'Reproduzir', 'Pausar', 'Posição de reprodução', '{width} × {height} px',
+  ],
+  ru: [
+    'Свойства', 'Стиль документа', 'Выбрано: {count}', 'Изменить общий стиль', 'Изменить выделение',
+    'Выделите текст, чтобы изменить его оформление.', 'Очистить форматирование', 'Разные значения', 'Градиент чернил', 'Градиент фона',
+    'Включить градиент', 'Начальный цвет', 'Конечный цвет', 'Угол (°)', 'Фоновое изображение', 'Выбрать изображение', 'Удалить',
+    'Не удалось прочитать изображение. Выберите другое.', 'Не удалось сохранить фоновое изображение в этом браузере.',
+    'Воспроизвести', 'Пауза', 'Позиция воспроизведения', '{width} × {height} пкс',
+  ],
+  ja: [
+    'プロパティ', '全体の既定スタイル', '{count} 文字を選択中', '既定スタイルを編集', '選択範囲を編集',
+    '文字を選択すると個別に書式を設定できます。', '書式をクリア', '混在', '線のグラデーション', '背景のグラデーション',
+    'グラデーションを使用', '開始色', '終了色', '角度（°）', '背景画像', '画像を選択', '削除',
+    '画像を読み込めませんでした。別の画像を選択してください。', '背景画像をこのブラウザーに保存できませんでした。',
+    '再生', '一時停止', '再生位置', '{width} × {height} px',
+  ],
+  ko: [
+    '속성', '문서 기본 스타일', '{count}자 선택됨', '기본 스타일 편집', '선택 영역 편집',
+    '텍스트를 선택해 개별 서식을 적용하세요.', '서식 지우기', '혼합', '획 그라데이션', '배경 그라데이션',
+    '그라데이션 사용', '시작 색상', '끝 색상', '각도(°)', '배경 이미지', '이미지 선택', '제거',
+    '이미지를 읽을 수 없습니다. 다른 이미지를 선택하세요.', '이 브라우저에 배경 이미지를 저장할 수 없습니다.',
+    '재생', '일시 정지', '재생 위치', '{width} × {height} px',
+  ],
+};
 
 // Every dictionary must supply all keys, including accessible labels and states.
 const dictionaries: Record<Locale, Messages> = {
@@ -758,6 +839,7 @@ export function setLocale(locale: Locale, persist = true): void {
 }
 
 export function t(key: MessageKey, values: Record<string, string | number> = {}): string {
-  const message = dictionaries[currentLocale][key] ?? zhCN[key];
+  const message = key in zhCN ? dictionaries[currentLocale][key as MessageKeyBase]
+    : studioCopy[currentLocale][studioKeys.indexOf(key as StudioKey)];
   return message.replace(/\{(\w+)\}/g, (match, name: string) => String(values[name] ?? match));
 }

@@ -1,4 +1,6 @@
 import { exportSvg } from './export';
+import type { ExportMode } from './export';
+import { isImageDataUrl, normalizeGradient } from './paint';
 import { getTimeline } from './timeline';
 import type { Scene } from './types';
 
@@ -9,17 +11,34 @@ export function createCanvas(scene: Scene): HTMLCanvasElement {
   return canvas;
 }
 
-export async function drawSvg(context: CanvasRenderingContext2D, svg: string): Promise<void> {
+export async function drawSvg(context: CanvasRenderingContext2D, svg: string, background?: HTMLCanvasElement): Promise<void> {
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
   try {
     const image = new Image();
     image.src = url;
     await image.decode();
     context.clearRect(0, 0, context.canvas.width, context.canvas.height);
+    if (background) context.drawImage(background, 0, 0);
     context.drawImage(image, 0, 0);
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+export async function createFrameRenderer(scene: Scene, context: CanvasRenderingContext2D) {
+  if (!isImageDataUrl(scene.settings.backgroundImage)) {
+    return (mode: ExportMode, time?: number) => drawSvg(context, exportSvg(scene, mode, time));
+  }
+  // Decode the image once, then composite the SVG stroke frames on top.
+  const background = createCanvas(scene);
+  const backgroundContext = background.getContext('2d');
+  if (!backgroundContext) throw new Error('Canvas is unavailable');
+  await drawSvg(backgroundContext, exportSvg({ ...scene, strokes: [] }, 'static'));
+  const drawing = {
+    ...scene,
+    settings: { ...scene.settings, background: 'transparent', backgroundGradient: undefined, backgroundImage: undefined },
+  };
+  return (mode: ExportMode, time?: number) => drawSvg(context, exportSvg(drawing, mode, time), background);
 }
 
 export async function exportPng(scene: Scene): Promise<Blob> {
@@ -55,10 +74,11 @@ export async function exportGif(scene: Scene): Promise<Blob> {
   if (!context) throw new Error('Canvas is unavailable');
   if (canvas.width > 65535 || canvas.height > 65535) throw new Error('GIF dimensions are too large');
   try {
-    const transparent = scene.settings.background === 'transparent';
+    const transparent = scene.settings.background === 'transparent' && !normalizeGradient(scene.settings.backgroundGradient);
     const format = transparent ? 'rgba4444' : 'rgb565';
     // A single palette from the completed drawing keeps colors stable across all frames.
-    await drawSvg(context, exportSvg(scene, 'static'));
+    const drawFrame = await createFrameRenderer(scene, context);
+    await drawFrame('static');
     const colors = quantize(gifPixels(context, transparent), transparent ? 255 : 256, { format });
     const palette = transparent ? [[0, 0, 0, 0], ...colors.filter(color => color[3] > 0)] : colors;
     const gif = GIFEncoder();
@@ -69,7 +89,7 @@ export async function exportGif(scene: Scene): Promise<Blob> {
     for (let index = 0; index <= frameCount; index++) {
       const tick = Math.round(index * totalTicks / frameCount);
       const time = index === frameCount ? duration : Math.min(duration, tick / 100);
-      await drawSvg(context, exportSvg(scene, 'animated', time));
+      await drawFrame('animated', time);
       gif.writeFrame(applyPalette(gifPixels(context, transparent), palette, format), canvas.width, canvas.height, {
         palette: index === 0 ? palette : undefined,
         delay: index === frameCount ? Math.max(10, finalHold * 1000) : (Math.round((index + 1) * totalTicks / frameCount) - tick) * 10,

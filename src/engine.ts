@@ -1,7 +1,7 @@
 import { exportSvg } from './export';
 import { eraseSpeedMultiplier, getTimeline, holdSeconds } from './timeline';
 import { createBrush } from './brush';
-import type { BrushGeometry, FontData, FontGlyph, FontPath, RenderSettings, Scene, Stroke } from './types';
+import type { BrushGeometry, FontData, FontGlyph, FontPath, InlineStyle, RenderSettings, Scene, Stroke, TextFormatting } from './types';
 
 export type { FontData, RenderSettings, Scene, Stroke } from './types';
 
@@ -17,6 +17,7 @@ interface MeasuredPath extends FontPath {
 interface GlyphMetrics {
   paths: MeasuredPath[];
   left: number;
+  right: number;
   top: number;
   bottom: number;
   width: number;
@@ -30,15 +31,29 @@ interface FontMetrics {
   overhang: number;
 }
 
-interface PositionedCharacter {
-  character: string;
-  x: number;
+interface MeasuredStyle {
+  fontId: string;
+  fontSize: number;
+  speed: number;
+  appearance: NonNullable<Stroke['appearance']>;
+  metrics: FontMetrics;
+  margin: number;
+  space: number;
+  gap: number;
+  preserveBearings: boolean;
+}
+
+interface Character {
+  value: string;
+  style: MeasuredStyle;
   glyph?: GlyphMetrics;
+  advance: number;
 }
 
 interface Line {
-  characters: PositionedCharacter[];
+  characters: Character[];
   width: number;
+  alignment: RenderSettings['alignment'];
 }
 
 /** Font downloads are shared, while failures remain retryable. */
@@ -78,16 +93,23 @@ function isFontData(value: unknown): value is FontData {
   );
 }
 
-/** Common typographic English punctuation maps to the font's ASCII glyphs. */
+const textSubstitutions: Record<string, string> = {
+  '\r\n': '\n', '\r': '\n', '\t': '    ',
+  '‘': "'", '’': "'", '‚': "'", '‛': "'",
+  '“': '"', '”': '"', '„': '"', '‟': '"',
+  '‐': '-', '‑': '-', '‒': '-', '–': '-', '—': '-', '―': '-', '−': '-',
+  '…': '...', '\u00a0': ' ', '\u202f': ' ',
+};
+
+/** Each normalized piece retains the original UTF-16 offset of its source. */
+function* normalizedPieces(input: string) {
+  for (const match of input.matchAll(/\r\n|./gsu)) {
+    yield { offset: match.index, text: textSubstitutions[match[0]] ?? match[0] };
+  }
+}
+
 export function normalizeText(text: string): string {
-  return text
-    .replace(/\r\n?/g, '\n')
-    .replace(/\t/g, '    ')
-    .replace(/[\u2018\u2019\u201a\u201b]/g, "'")
-    .replace(/[\u201c\u201d\u201e\u201f]/g, '"')
-    .replace(/[\u2010-\u2015\u2212]/g, '-')
-    .replace(/\u2026/g, '...')
-    .replace(/[\u00a0\u202f]/g, ' ');
+  return Array.from(normalizedPieces(text), piece => piece.text).join('');
 }
 
 function finiteClamp(value: number, minimum: number, maximum: number, fallback: number): number {
@@ -156,6 +178,7 @@ function measureFont(font: FontData, widthScale: number): FontMetrics {
       glyphs.set(String.fromCodePoint(Number(code)), {
         paths,
         left,
+        right,
         top: glyphTop,
         bottom: glyphBottom,
         width: font.p.preserveBearings ? source.w : Math.max(right - left, source.w),
@@ -172,98 +195,215 @@ function measureFont(font: FontData, widthScale: number): FontMetrics {
   return metrics;
 }
 
-/** Layout and time allocation are deterministic for a font, text and settings. */
-export function createScene(font: FontData, input: string, initialSettings: RenderSettings): Scene {
-  const settings = sanitizeSettings(initialSettings);
-  const scale = settings.fontSize / font.p.tf;
-  const variableWidth = Object.values(font.c).some(glyph => glyph.paths.some(path => path.points));
-  const metrics = measureFont(font, variableWidth ? settings.strokeWidth / (scale * font.p.bsw) : 0);
-  const normalized = normalizeText(input);
-  const unsupported = [...new Set([...normalized].filter((character) =>
-    character !== ' ' && character !== '\n' && !metrics.glyphs.has(character),
-  ))];
-  // Unsupported text stays visible as '?' and is separately reported to the UI.
-  const text = [...normalized].map((character) =>
-    character === ' ' || character === '\n' || metrics.glyphs.has(character) ? character : '?',
-  ).join('');
-  const preserveBearings = font.p.preserveBearings === true;
-  const margin = settings.strokeWidth / 2 + 1 + (preserveBearings ? metrics.overhang * scale : 0);
-  const gap = preserveBearings ? 0 : Math.max(0.5 * scale, settings.strokeWidth * 0.35);
-  const minAdvance = settings.fontSize * 0.055 + settings.strokeWidth;
-  const getGlyph = (character: string): GlyphMetrics | undefined => metrics.glyphs.get(character);
-  const characterWidth = (character: string): number => {
-    if (character === ' ') return font.p.space * scale;
-    const glyph = getGlyph(character);
-    return glyph ? (preserveBearings ? glyph.width * scale : Math.max(glyph.width * scale, minAdvance) + gap) : font.p.space * scale;
-  };
-  const largestCharacter = Math.max(0, ...[...new Set([...text])].map(characterWidth));
-  // If a single character exceeds a narrow canvas, expand the viewBox; the UI's
-  // responsive SVG scales it down rather than clipping or silently losing text.
-  const width = Math.max(settings.width, largestCharacter + settings.padding * 2 + margin * 2);
-  const availableWidth = width - settings.padding * 2 - margin * 2;
-  const lines: Line[] = [];
-  let line: Line = { characters: [], width: 0 };
-  const finishLine = (): void => {
-    lines.push(line);
-    line = { characters: [], width: 0 };
-  };
-  const appendCharacter = (character: string): void => {
-    const advance = characterWidth(character);
-    if (line.width > 0 && line.width + advance > availableWidth + 0.001) finishLine();
-    line.characters.push({ character, x: line.width, glyph: getGlyph(character) });
-    line.width += advance;
-  };
-  const appendSpaces = (spaces: string): void => {
-    for (const character of spaces) appendCharacter(character);
-  };
-  const paragraphs = text.split('\n');
-  for (const paragraph of paragraphs) {
-    let pendingSpaces = '';
-    for (const token of paragraph.match(/ +|[^ ]+/g) ?? []) {
-      if (token[0] === ' ') {
-        pendingSpaces += token;
-        continue;
-      }
-      const wordWidth = [...token].reduce((sum, character) => sum + characterWidth(character), 0);
-      const spaceWidth = pendingSpaces.length * characterWidth(' ');
-      if (line.characters.length && line.width + spaceWidth + wordWidth > availableWidth) {
-        finishLine();
-        pendingSpaces = ''; // An automatic break replaces the word separator.
-      }
-      appendSpaces(pendingSpaces);
-      pendingSpaces = '';
-      for (const character of token) appendCharacter(character);
+function measureStyles(baseFont: FontData, settings: RenderSettings, formatting?: TextFormatting, resolveFont?: (id: string) => FontData | undefined) {
+  const fontMetrics = new Map<FontData, { variableWidth: boolean; variants: Map<number, FontMetrics> }>();
+  function measureStyle(overrides: InlineStyle = {}, gradientId?: string): MeasuredStyle {
+    const fontId = overrides.fontId ?? settings.fontId;
+    const requestedFont = fontId === settings.fontId ? baseFont : resolveFont?.(fontId);
+    const font = requestedFont ?? baseFont;
+    const fontSize = finiteClamp(overrides.fontSize ?? settings.fontSize, 8, 240, settings.fontSize);
+    const strokeWidth = finiteClamp(overrides.strokeWidth ?? settings.strokeWidth, 0.2, 24, settings.strokeWidth);
+    const speed = finiteClamp(overrides.speed ?? settings.speed, 0.1, 10, settings.speed);
+    const inkGradient = (overrides.inkGradient === undefined ? settings.inkGradient : overrides.inkGradient) ?? undefined;
+    const scale = fontSize / font.p.tf;
+    let measurement = fontMetrics.get(font);
+    if (!measurement) {
+      measurement = {
+        variableWidth: Object.values(font.c).some(glyph => glyph.paths.some(path => path.points)),
+        variants: new Map(),
+      };
+      fontMetrics.set(font, measurement);
     }
-    // Keep intentional indentation and trailing whitespace without creating
-    // extra empty lines solely for spaces that overflow the canvas.
-    for (const character of pendingSpaces) {
-      if (line.width + characterWidth(character) > availableWidth) break;
-      appendCharacter(character);
+    const widthScale = measurement.variableWidth ? strokeWidth / (scale * font.p.bsw) : 0;
+    let metrics = measurement.variants.get(widthScale);
+    if (!metrics) {
+      metrics = measureFont(font, widthScale);
+      measurement.variants.set(widthScale, metrics);
     }
-    finishLine();
+    const preserveBearings = font.p.preserveBearings === true;
+    return {
+      fontId: requestedFont ? fontId : settings.fontId,
+      fontSize, speed, metrics, preserveBearings,
+      appearance: { scale, strokeWidth, color: overrides.color ?? settings.color, inkGradient, gradientId },
+      margin: strokeWidth / 2 + 1 + (preserveBearings ? metrics.overhang * scale : 0),
+      space: font.p.space * scale,
+      gap: preserveBearings ? 0 : Math.max(0.5 * scale, strokeWidth * 0.35),
+    };
   }
-  const lineStep = Math.max(settings.fontSize * settings.lineHeight, (metrics.bottom - metrics.top) * scale + settings.strokeWidth);
-  const baseline = settings.padding + margin - metrics.top * scale;
-  const height = Math.ceil(settings.padding * 2 + margin * 2 +
-    Math.max(settings.fontSize, (metrics.bottom - metrics.top) * scale) + Math.max(0, lines.length - 1) * lineStep);
+
+  const base = measureStyle();
+  let gradientId: string | undefined;
+  const runs = (formatting?.runs ?? []).map((run, index, original) => {
+    const previous = original[index - 1];
+    const before = previous?.style.inkGradient;
+    const gradient = run.style.inkGradient;
+    if (!(previous?.end === run.start && before && gradient
+      && before.from === gradient.from && before.to === gradient.to && before.angle === gradient.angle)) {
+      gradientId = gradient ? `run-${index}` : undefined;
+    }
+    return { start: run.start, end: run.end, style: measureStyle(run.style, gradientId) };
+  });
+  return { base, runs };
+}
+
+function measureCharacter(value: string, style: MeasuredStyle, unsupported: Set<string>): Character {
+  if (value !== ' ' && !style.metrics.glyphs.has(value)) {
+    unsupported.add(value);
+    value = '?';
+  }
+  const glyph = style.metrics.glyphs.get(value);
+  let advance = style.space;
+  if (value !== ' ' && glyph) {
+    const width = glyph.width * style.appearance.scale;
+    advance = style.preserveBearings ? width : Math.max(width, style.fontSize * 0.055 + style.appearance.strokeWidth) + style.gap;
+  }
+  return { value, style, glyph, advance };
+}
+
+function wrapParagraph(paragraph: Character[], alignment: RenderSettings['alignment'], availableWidth: number): Line[] {
+  const lines: Line[] = [];
+  let line: Line = { characters: [], width: 0, alignment };
+  function finishLine(): void {
+    lines.push(line);
+    line = { characters: [], width: 0, alignment };
+  }
+  function append(character: Character): void {
+    if (line.width > 0 && line.width + character.advance > availableWidth + 0.001) finishLine();
+    line.characters.push(character);
+    line.width += character.advance;
+  }
+
+  let pendingSpaces: Character[] = [];
+  let spaceWidth = 0;
+  for (let index = 0; index < paragraph.length;) {
+    const start = index;
+    const spaces = paragraph[index].value === ' ';
+    let tokenWidth = 0;
+    do {
+      tokenWidth += paragraph[index++].advance;
+    } while (index < paragraph.length && (paragraph[index].value === ' ') === spaces);
+    if (spaces) {
+      pendingSpaces = paragraph.slice(start, index);
+      spaceWidth = tokenWidth;
+      continue;
+    }
+    if (line.characters.length && line.width + spaceWidth + tokenWidth > availableWidth) {
+      finishLine();
+    } else {
+      pendingSpaces.forEach(append);
+    }
+    pendingSpaces = [];
+    spaceWidth = 0;
+    for (let cursor = start; cursor < index; cursor++) append(paragraph[cursor]);
+  }
+  // Keep intentional trailing whitespace without creating an extra line for it.
+  for (const character of pendingSpaces) {
+    if (line.width + character.advance > availableWidth) break;
+    append(character);
+  }
+  finishLine();
+  return lines;
+}
+
+function measureLine(line: Line, base: MeasuredStyle) {
+  const first = line.characters[0]?.style ?? base;
+  let top = first.metrics.top * first.appearance.scale;
+  let bottom = first.metrics.bottom * first.appearance.scale;
+  let fontSize = first.fontSize;
+  let strokeWidth = first.appearance.strokeWidth;
+  for (const { style } of line.characters) {
+    top = Math.min(top, style.metrics.top * style.appearance.scale);
+    bottom = Math.max(bottom, style.metrics.bottom * style.appearance.scale);
+    fontSize = Math.max(fontSize, style.fontSize);
+    strokeWidth = Math.max(strokeWidth, style.appearance.strokeWidth);
+  }
+  return { top, inkHeight: bottom - top, fontSize, strokeWidth };
+}
+
+/** Layout and time allocation are deterministic for the text and its styles. */
+export function createScene(
+  font: FontData,
+  input: string,
+  initialSettings: RenderSettings,
+  formatting?: TextFormatting,
+  resolveFont?: (fontId: string) => FontData | undefined,
+): Scene {
+  const settings = sanitizeSettings(initialSettings);
+  const { base, runs } = measureStyles(font, settings, formatting, resolveFont);
+  const unsupported = new Set<string>();
+  const normalized: string[] = [];
+  const paragraphs: Character[][] = [[]];
+  let paragraph = paragraphs[0];
+  let margin = base.margin;
+  let largestCharacter = 0;
+  let runIndex = 0;
+
+  for (const piece of normalizedPieces(input)) {
+    normalized.push(piece.text);
+    if (piece.text === '\n') {
+      paragraph = [];
+      paragraphs.push(paragraph);
+      continue;
+    }
+    while (runIndex < runs.length && runs[runIndex].end <= piece.offset) runIndex++;
+    const run = runs[runIndex];
+    const style = run && run.start <= piece.offset ? run.style : base;
+    margin = Math.max(margin, style.margin);
+    for (const value of piece.text) {
+      const character = measureCharacter(value, style, unsupported);
+      largestCharacter = Math.max(largestCharacter, character.advance);
+      paragraph.push(character);
+    }
+  }
+
+  // Keep an oversized glyph on the page even if it outgrows the requested width.
+  const inset = settings.padding + margin;
+  const width = Math.max(settings.width, largestCharacter + inset * 2);
+  const availableWidth = width - inset * 2;
+  const alignments = new Map(formatting?.paragraphs.map(item => [item.index, item.alignment]));
+  const lines = paragraphs.flatMap((characters, index) =>
+    wrapParagraph(characters, alignments.get(index) ?? settings.alignment, availableWidth),
+  );
+
   const strokes: Stroke[] = [];
+  const fontIds = new Set<string>();
+  type Gradient = NonNullable<Scene['inkGradients']>[number];
+  const gradients = new Map<string, Gradient>();
   let time = 0;
-  const pixelsPerSecond = 210 * settings.speed;
-  for (const [lineIndex, currentLine] of lines.entries()) {
-    const alignOffset = settings.alignment === 'center' ? (availableWidth - currentLine.width) / 2
-      : settings.alignment === 'right' ? availableWidth - currentLine.width : 0;
-    for (const { character, x, glyph } of currentLine.characters) {
+  let lineTop = inset;
+  let height = 0;
+  for (const [lineIndex, line] of lines.entries()) {
+    const { top, inkHeight, fontSize, strokeWidth } = measureLine(line, base);
+    const alignOffset = line.alignment === 'center' ? (availableWidth - line.width) / 2
+      : line.alignment === 'right' ? availableWidth - line.width : 0;
+    let penX = inset + alignOffset;
+    const originY = lineTop - top;
+    for (const { value, style, glyph, advance } of line.characters) {
+      const { speed, appearance } = style;
+      const { scale, inkGradient, gradientId } = appearance;
+      const glyphX = penX;
+      penX += advance;
       if (!glyph) {
-        time += 0.075 / settings.speed;
+        time += 0.075 / speed;
         continue;
       }
-      const glyphAdvance = characterWidth(character) - gap;
-      const extraWidth = (glyphAdvance - glyph.width * scale) / 2;
-      const originX = settings.padding + margin + alignOffset + x + (preserveBearings ? 0 : extraWidth - glyph.left * scale);
-      const originY = baseline + lineIndex * lineStep;
+      const extraWidth = (advance - style.gap - glyph.width * scale) / 2;
+      const originX = glyphX + (style.preserveBearings ? 0 : extraWidth - glyph.left * scale);
+      if (inkGradient && gradientId) {
+        const halfWidth = appearance.strokeWidth / 2;
+        const previous = gradients.get(gradientId)?.bounds;
+        const left = Math.min(originX + glyph.left * scale - halfWidth, previous?.x ?? Infinity);
+        const right = Math.max(originX + glyph.right * scale + halfWidth, previous ? previous.x + previous.width : -Infinity);
+        const top = Math.min(originY + glyph.top * scale - halfWidth, previous?.y ?? Infinity);
+        const bottom = Math.max(originY + glyph.bottom * scale + halfWidth, previous ? previous.y + previous.height : -Infinity);
+        gradients.set(gradientId, {
+          id: gradientId, gradient: inkGradient,
+          bounds: { x: left, y: top, width: Math.max(1, right - left), height: Math.max(1, bottom - top) },
+        });
+      }
       for (const path of glyph.paths) {
         if (path.length <= 0) continue;
-        const duration = Math.max(0.018 / settings.speed, path.length * scale / pixelsPerSecond);
+        const duration = Math.max(0.018 / speed, path.length * scale / (210 * speed));
         strokes.push({
           d: path.d,
           transform: `translate(${originX} ${originY}) scale(${scale}) translate(${path.mx} ${-path.my})`,
@@ -271,22 +411,30 @@ export function createScene(font: FontData, input: string, initialSettings: Rend
           start: time,
           end: time + duration,
           ...(path.brush ? { brush: path.brush } : {}),
+          ...(style !== base ? { appearance } : {}),
+          ...(inkGradient ? { origin: { x: originX + path.mx * scale, y: originY - path.my * scale } } : {}),
         });
-        time += duration + 0.018 / settings.speed;
+        fontIds.add(style.fontId);
+        time += duration + 0.018 / speed;
       }
-      time += (/[.,!?:;]/.test(character) ? 0.15 : 0.035) / settings.speed;
+      time += (/[.,!?:;]/.test(value) ? 0.15 : 0.035) / speed;
     }
+    height = lineTop + Math.max(fontSize, inkHeight) + inset;
+    lineTop += Math.max(fontSize * settings.lineHeight, inkHeight + strokeWidth);
     if (lineIndex < lines.length - 1) time += 0.16 / settings.speed;
   }
+
   return {
     width: Math.ceil(width),
-    height,
+    height: Math.ceil(height),
     strokes,
     duration: strokes.at(-1)?.end ?? 0,
-    text: normalized,
-    unsupported,
+    text: normalized.join(''),
+    unsupported: [...unsupported],
     settings,
-    scale,
+    scale: base.appearance.scale,
+    ...(fontIds.size ? { fontIds: [...fontIds] } : {}),
+    ...(gradients.size ? { inkGradients: [...gradients.values()] } : {}),
   };
 }
 

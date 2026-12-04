@@ -1,6 +1,6 @@
-import { exportSvg, getVideoMimeType } from './export';
+import { getVideoMimeType } from './export';
 import { getTimeline } from './timeline';
-import { createCanvas, drawSvg } from './raster';
+import { createCanvas, createFrameRenderer } from './raster';
 import type { Scene } from './types';
 
 /** Record one complete animation cycle using native browser codecs. */
@@ -21,7 +21,8 @@ export async function exportVideo(scene: Scene): Promise<Blob> {
   let recorder: MediaRecorder | undefined;
   let disposed = false;
   try {
-    await drawSvg(context, exportSvg(videoScene, 'animated', 0));
+    const drawFrame = await createFrameRenderer(videoScene, context);
+    await drawFrame('animated', 0);
     stream = canvas.captureStream(30);
     recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 5_000_000 });
     const recording = recorder;
@@ -44,7 +45,7 @@ export async function exportVideo(scene: Scene): Promise<Blob> {
         if (elapsed >= cycle) break;
         if (recording.state !== 'recording') throw new Error('Video recording stopped early');
         const frameStarted = performance.now();
-        await drawSvg(context, exportSvg(videoScene, 'animated', Math.min(elapsed, duration)));
+        await drawFrame('animated', Math.min(elapsed, duration));
         await new Promise(resolve => setTimeout(resolve, Math.max(0, 1000 / 30 - (performance.now() - frameStarted))));
       }
       if (!disposed) recording.stop();

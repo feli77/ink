@@ -10,3 +10,38 @@ export function readStorage(key: string, legacyKey: string): string | null {
   } catch { /* Migration write-back is optional when storage access is restricted. */ }
   return legacy;
 }
+
+interface BackgroundImage {
+  name: string;
+  blob: Blob;
+}
+
+async function backgroundRequest<T>(
+  mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  const database = await new Promise<IDBDatabase>((resolve, reject) => {
+    const open = indexedDB.open('ink.assets', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('draft');
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const transaction = database.transaction('draft', mode);
+      const request = run(transaction.objectStore('draft'));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } finally {
+    database.close();
+  }
+}
+
+export function readBackgroundImage(): Promise<BackgroundImage | undefined> {
+  return backgroundRequest('readonly', store => store.get('background'));
+}
+
+export async function saveBackgroundImage(image?: BackgroundImage): Promise<void> {
+  if (image) await backgroundRequest('readwrite', store => store.put(image, 'background'));
+  else await backgroundRequest('readwrite', store => store.delete('background'));
+}

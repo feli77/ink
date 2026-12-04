@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 
 test.use({ locale: 'zh-CN', colorScheme: 'light' });
 
-async function sampleViewport(page: Page): Promise<number[][]> {
+async function sampleViewport(page: Page): Promise<{ color: number[]; flat: boolean }[]> {
   const screenshot = await page.screenshot();
   return page.evaluate(async data => {
     const image = new Image();
@@ -14,12 +14,15 @@ async function sampleViewport(page: Page): Promise<number[][]> {
     canvas.height = image.height;
     const context = canvas.getContext('2d', { willReadFrequently: true })!;
     context.drawImage(image, 0, 0);
-    const pixels: number[][] = [];
+    const pixels: { color: number[]; flat: boolean }[] = [];
     for (let row = 0; row < 15; row++) {
       for (let column = 0; column < 21; column++) {
         const x = Math.floor((column + 0.5) * image.width / 21);
         const y = Math.floor((row + 0.5) * image.height / 15);
-        pixels.push([...context.getImageData(x, y, 1, 1).data].slice(0, 3));
+        const neighborhood = context.getImageData(x - 1, y - 1, 3, 3).data;
+        const color = [...neighborhood.slice(16, 19)];
+        const flat = neighborhood.every((value, index) => index % 4 === 3 || Math.abs(value - color[index % 4]) < 8);
+        pixels.push({ color, flat });
       }
     }
     return pixels;
@@ -70,20 +73,21 @@ for (const width of [1440, 375]) {
     await page.mouse.move(0, 0);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
+    // Composited snapshots can antialias text differently from the live page.
     const comparable = light.map((pixel, index) => index)
-      .filter(index => colorDistance(light[index], dark[index]) > 100);
+      .filter(index => light[index].flat && dark[index].flat && colorDistance(light[index].color, dark[index].color) > 100);
     expect(comparable.length).toBeGreaterThan(150);
 
     for (const theme of ['dark', 'light']) {
-      const previous = theme === 'dark' ? light : dark;
-      const next = theme === 'dark' ? dark : light;
+      const previous = (theme === 'dark' ? light : dark).map(pixel => pixel.color);
+      const next = (theme === 'dark' ? dark : light).map(pixel => pixel.color);
       const painted = new Set<number>();
       await page.locator('#theme-toggle').click();
       await pauseBrush(page);
       await page.mouse.move(0, 0);
       for (const progress of [0, 0.15, 0.4, 0.65, 0.85, 1]) {
         await seekBrush(page, progress);
-        const pixels = await sampleViewport(page);
+        const pixels = (await sampleViewport(page)).map(pixel => pixel.color);
         let untouched = 0;
         let edge = 0;
         for (const index of comparable) {

@@ -170,8 +170,13 @@ test('compact hold inputs accept zero, normalize values and keep keyboard editin
   await expect(page.locator('#blankDuration-value')).toHaveValue('0');
   await page.locator('#erase').focus();
   await page.keyboard.press('Space');
+  await expect(page.locator('#eraseSpeed-value')).toBeDisabled();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.locator('#loop')).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.locator('#color-value')).toBeFocused();
+  await expect(page.locator('#erase')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#erase-settings :focus')).toHaveCount(0);
 });
 
 for (const width of [1440, 768, 601, 375, 320]) {
@@ -483,10 +488,13 @@ test('mobile has no horizontal overflow and transparent export preserves the bac
 });
 
 for (const width of [1440, 760, 375, 320]) {
-  test(`replay stays inside the canvas at the top right at ${width}px`, async ({ page }, testInfo) => {
+  test(`replay stays reachable below short and tall drawings at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.locator('#background-palette [data-color="#ffffff"]').click();
+    const replay = page.getByRole('button', { name: '重新播放', exact: true });
+    await expect(replay).toHaveAttribute('title', '重新播放');
+
     for (const { text, fontSize } of [
       { text: 'Hi', fontSize: '28' },
       { text: 'Hi', fontSize: '96' },
@@ -495,15 +503,14 @@ for (const width of [1440, 760, 375, 320]) {
       await page.locator('#text').fill(text);
       await page.locator('#fontSize').fill(fontSize);
       await expect(page.locator('#drawing title')).toHaveText(text);
-      await expect(page.locator('#replay')).toBeEnabled();
-      const canvas = (await page.locator('#drawing > svg').boundingBox())!;
-      const replay = (await page.locator('#replay').boundingBox())!;
-      const inset = width <= 600 ? 8 : 12;
-      expect(replay.y - canvas.y).toBeCloseTo(inset, 1);
-      expect(canvas.x + canvas.width - replay.x - replay.width).toBeCloseTo(inset, 1);
-      expect(replay.x).toBeGreaterThan(canvas.x);
-      expect(replay.y + replay.height).toBeLessThan(canvas.y + canvas.height);
-      await page.locator('#replay').click();
+      await expect(replay).toBeEnabled();
+      const stage = (await page.locator('.paper-area').boundingBox())!;
+      const transport = (await page.locator('.transport').boundingBox())!;
+      const button = (await replay.boundingBox())!;
+      expect(transport.y).toBeGreaterThanOrEqual(stage.y + stage.height);
+      expect(button.y).toBeGreaterThanOrEqual(transport.y);
+      expect(button.y + button.height).toBeLessThanOrEqual(transport.y + transport.height);
+      await replay.click();
       expect(await page.locator('#drawing > svg').evaluate((svg: SVGSVGElement) => svg.animationsPaused())).toBe(false);
       if (text === 'Hi' && fontSize === '28') {
         await page.screenshot({ path: testInfo.outputPath('single-line-replay.png'), fullPage: true });
@@ -513,116 +520,57 @@ for (const width of [1440, 760, 375, 320]) {
   });
 }
 
-for (const width of [1440, 900, 761, 760, 375, 320]) {
-  test(`preview blends into the page above settings with responsive actions at ${width}px`, async ({ page }, testInfo) => {
+for (const width of [1440, 900, 701, 700, 375, 320]) {
+  test(`workstation panels and controls fit at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.reload();
     await expect(page.locator('#export')).toBeEnabled();
     const editor = page.locator('.editor');
     const preview = page.locator('.preview-panel');
+    const inspector = page.locator('.inspector');
+    const [editorBox, previewBox, inspectorBox] = await page.locator('.editor, .preview-panel, .inspector').evaluateAll(
+      panels => panels.map(panel => panel.getBoundingClientRect().toJSON() as Pick<DOMRect, 'x' | 'y' | 'width' | 'height'>),
+    );
 
-    await expect(editor.locator('details, summary')).toHaveCount(0);
+    if (width >= 1120) {
+      expect(previewBox.x).toBeGreaterThan(editorBox.x + editorBox.width);
+      expect(inspectorBox.x).toBeGreaterThan(previewBox.x + previewBox.width);
+      expect(previewBox.y).toBeCloseTo(editorBox.y, 1);
+      expect(inspectorBox.y).toBeCloseTo(editorBox.y, 1);
+    } else if (width > 700) {
+      expect(previewBox.x).toBeGreaterThan(editorBox.x + editorBox.width);
+      expect(previewBox.y).toBeCloseTo(editorBox.y, 1);
+      expect(inspectorBox.y).toBeGreaterThan(previewBox.y + previewBox.height);
+    } else {
+      expect(editorBox.y).toBeGreaterThan(previewBox.y + previewBox.height);
+      expect(inspectorBox.y).toBeGreaterThan(editorBox.y + editorBox.height);
+      expect(editorBox.width).toBeCloseTo(previewBox.width, 1);
+      expect(inspectorBox.width).toBeCloseTo(previewBox.width, 1);
+    }
+
+    await expect(editor.locator('textarea')).toBeVisible();
+    await expect(preview.getByRole('heading')).toBeVisible();
+    await expect(inspector.getByRole('heading', { level: 2 })).toBeVisible();
     for (const id of ['lineHeight', 'alignment', 'background', 'loop', 'color-value', 'fontSize-value', 'lineHeight-value', 'speed-value', 'strokeWidth-value']) {
-      await expect(editor.locator(`#${id}`)).toBeVisible();
+      await expect(inspector.locator(`#${id}`)).toBeVisible();
     }
-    const alignmentBox = (await page.locator('#alignment').boundingBox())!;
-    let previousRight = alignmentBox.x;
-    for (const button of await page.locator('#alignment button').all()) {
-      const box = (await button.boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(previousRight);
-      expect(box.y).toBeGreaterThanOrEqual(alignmentBox.y);
-      expect(box.y + box.height).toBeLessThanOrEqual(alignmentBox.y + alignmentBox.height);
-      expect(box.x + box.width).toBeLessThanOrEqual(alignmentBox.x + alignmentBox.width);
-      expect(box.width).toBeGreaterThanOrEqual(44);
-      previousRight = box.x + box.width;
+    for (const button of await inspector.locator('#alignment button').all()) {
+      expect((await button.boundingBox())!.width).toBeGreaterThanOrEqual(44);
     }
-    const valueAppearances = await editor.locator('.value-input:visible:not(.compact-control .value-input)').evaluateAll(elements => elements.map(element => {
-      const style = getComputedStyle(element);
-      return [style.backgroundColor, style.color, style.border, style.borderRadius, style.fontFamily, style.fontSize, style.padding, element.getBoundingClientRect().height];
-    }));
-    for (const appearance of valueAppearances) expect(appearance).toEqual(valueAppearances[0]);
-    const colorCircleBox = (await editor.locator('#color-field .custom-color > span').boundingBox())!;
-    const colorPlusBox = await editor.locator('#color-field .custom-color svg').evaluate((svg: SVGSVGElement) => {
-      const bounds = svg.getBBox();
-      const matrix = svg.getScreenCTM()!;
-      const start = new DOMPoint(bounds.x, bounds.y).matrixTransform(matrix);
-      const end = new DOMPoint(bounds.x + bounds.width, bounds.y + bounds.height).matrixTransform(matrix);
-      return { x: start.x, y: start.y, width: end.x - start.x, height: end.y - start.y };
-    });
-    expect(colorPlusBox.x + colorPlusBox.width / 2).toBeCloseTo(colorCircleBox.x + colorCircleBox.width / 2, 1);
-    expect(colorPlusBox.y + colorPlusBox.height / 2).toBeCloseTo(colorCircleBox.y + colorCircleBox.height / 2, 1);
-    const editorBox = (await editor.boundingBox())!;
-    const previewBox = (await preview.boundingBox())!;
-    expect(editorBox.y).toBeGreaterThan(previewBox.y + previewBox.height);
-    expect(previewBox.x).toBeCloseTo(editorBox.x, 1);
-    expect(previewBox.width).toBeCloseTo(editorBox.width, 1);
-    await expect(preview.getByRole('heading')).toHaveCount(0);
-    for (const surface of [preview, page.locator('#paper')]) {
-      await expect(surface).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-      await expect(surface).toHaveCSS('background-image', 'none');
-      await expect(surface).toHaveCSS('border-top-width', '0px');
-      await expect(surface).toHaveCSS('box-shadow', 'none');
-    }
+    const controls = preview.locator('.export-controls button');
+    await expect(controls).toHaveCount(5);
+    await expect(preview.locator('#seek')).toBeEnabled();
+    await expect(preview.locator('#timecode')).not.toBeEmpty();
     await expect(page.locator('#drawing > svg > rect')).toHaveCount(0);
     await expect(page.locator('#status')).toBeEmpty();
-    await expect(preview.locator('#play, #progress, #time, .transport')).toHaveCount(0);
-    const replay = page.locator('#replay');
-    await expect(replay).toHaveAccessibleName('重新播放');
-    await expect(replay).toHaveText('');
-    await expect(replay).toHaveAttribute('title', '重新播放');
-    await expect(replay).toBeEnabled();
-    const paperBox = (await page.locator('#paper').boundingBox())!;
-    const paperArea = page.locator('.paper-area');
-    const paperAreaBox = (await paperArea.boundingBox())!;
-    expect(paperAreaBox.x).toBeCloseTo(previewBox.x, 1);
-    expect(paperBox.x).toBeCloseTo(paperAreaBox.x, 1);
-    expect(paperBox.y).toBeCloseTo(paperAreaBox.y, 1);
-    expect(paperBox.width).toBeCloseTo(await paperArea.evaluate(element => element.clientWidth), 1);
-    expect(paperBox.height).toBeGreaterThanOrEqual(paperAreaBox.height);
-    const actionsBox = (await page.locator('.preview-actions').boundingBox())!;
-    expect(actionsBox.x + actionsBox.width).toBeCloseTo(editorBox.x + editorBox.width, 1);
-    expect(actionsBox.y).toBeGreaterThan(paperAreaBox.y + paperAreaBox.height);
-    expect(paperAreaBox.width).toBeCloseTo(previewBox.width, 1);
-    expect(actionsBox.x).toBeCloseTo(editorBox.x, 1);
-    const canvasBox = (await page.locator('.canvas-preview').boundingBox())!;
-    const replayBox = (await replay.boundingBox())!;
-    expect(replayBox.x + replayBox.width).toBeLessThan(canvasBox.x + canvasBox.width);
-    expect(replayBox.x + replayBox.width).toBeGreaterThan(canvasBox.x + canvasBox.width - 20);
-    expect(replayBox.y).toBeGreaterThan(canvasBox.y);
-    expect(replayBox.y).toBeLessThan(canvasBox.y + 20);
-    await expect(page.locator('#export-mode')).toHaveCount(0);
-    const controls = page.locator('.export-controls button');
-    await expect(controls).toHaveCount(5);
-    const actionBoxes = await controls.evaluateAll(elements => elements.map(element => {
-      const { x, y, width, height } = element.getBoundingClientRect();
-      return { x, y, width, height };
-    }));
-    for (const [index, box] of actionBoxes.entries()) {
-      expect(box.y).toBeCloseTo(actionBoxes[0].y, 1);
-      expect(box.width).toBeCloseTo(actionBoxes[0].width, 0);
-      expect(box.height).toBeCloseTo(actionBoxes[0].height, 1);
-      if (index) expect(box.x).toBeCloseTo(actionBoxes[index - 1].x + actionBoxes[index - 1].width, 1);
-    }
-    expect(actionBoxes[0].x).toBeCloseTo(actionsBox.x + 1, 1);
-    expect(actionBoxes[4].x + actionBoxes[4].width).toBeCloseTo(actionsBox.x + actionsBox.width - 1, 1);
-    const exportPanel = page.locator('.export-controls');
-    for (const property of ['background-color', 'border-top-color', 'border-top-width', 'border-radius', 'box-shadow']) {
-      expect(await exportPanel.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property))
-        .toBe(await editor.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property));
-    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    for (const control of await editor.locator('textarea, input:visible, select:visible').all()) {
-      const box = (await control.boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(editorBox.x);
-      expect(box.x + box.width).toBeLessThanOrEqual(editorBox.x + editorBox.width);
-    }
-    for (const group of await editor.locator('.settings-group').all()) {
-      const groupBox = (await group.boundingBox())!;
-      for (const control of await group.locator('input:visible, select:visible, button:visible').all()) {
+
+    for (const [panel, bounds] of [[editor, editorBox], [preview, previewBox], [inspector, inspectorBox]] as const) {
+      for (const control of await panel.locator('textarea:visible, input:visible, select:visible, button:visible').all()) {
         const box = (await control.boundingBox())!;
-        expect(box.x).toBeGreaterThanOrEqual(groupBox.x);
-        expect(box.x + box.width).toBeLessThanOrEqual(groupBox.x + groupBox.width);
+        expect(box.x).toBeGreaterThanOrEqual(bounds.x);
+        expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width);
       }
     }
 

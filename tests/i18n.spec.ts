@@ -161,12 +161,12 @@ test('supports keyboard navigation, focus return and outside dismissal', async (
   await expect(spanishToggle).toBeFocused();
   await expect(spanishToggle).toHaveAttribute('aria-expanded', 'false');
   await spanishToggle.click();
-  await page.locator('h1').click();
+  await page.locator('.preview-heading').click();
   await expect(page.locator('#language-menu')).toBeHidden();
   await spanishToggle.click();
   await page.keyboard.press('Tab');
   await expect(page.locator('#language-menu')).toBeHidden();
-  await expect(page.locator('#replay')).toBeFocused();
+  await expect(page.locator('#text')).toBeFocused();
   await spanishToggle.click();
   await page.keyboard.press('Shift+Tab');
   await expect(page.locator('#theme-toggle')).toBeFocused();

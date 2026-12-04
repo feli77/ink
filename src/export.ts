@@ -1,8 +1,9 @@
 import { t } from './i18n';
 import { fonts } from './fonts';
 import { brushSegmentPath, brushStampPath } from './brush';
+import { isImageDataUrl, normalizeGradient } from './paint';
 import { getTimeline } from './timeline';
-import type { Scene, Stroke } from './types';
+import type { LinearGradient, Scene, Stroke } from './types';
 
 export type ExportMode = 'animated' | 'static';
 
@@ -55,6 +56,37 @@ function color(value: string, fallback: string): string {
   return HEX_COLOR.test(value) ? value : fallback;
 }
 
+interface GradientBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function gradientSvg(id: string, gradient: LinearGradient, bounds: GradientBounds): string {
+  const radians = gradient.angle * Math.PI / 180;
+  const dx = Math.sin(radians);
+  const dy = -Math.cos(radians);
+  const reach = (Math.abs(dx) * bounds.width + Math.abs(dy) * bounds.height) / 2;
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height / 2;
+  return `    <linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${number(x - dx * reach)}" y1="${number(y - dy * reach)}" x2="${number(x + dx * reach)}" y2="${number(y + dy * reach)}"><stop stop-color="${gradient.from}"/><stop offset="1" stop-color="${gradient.to}"/></linearGradient>\n`;
+}
+
+function sceneFonts(scene: Scene) {
+  const used = new Set(scene.fontIds?.length ? scene.fontIds : [scene.settings.fontId]);
+  const selected = [...used].flatMap(id => fonts.find(font => font.id === id) ?? []);
+  return selected.length ? selected : [fonts[0]];
+}
+
+export function getSceneDescription(scene: Scene, mode: ExportMode): string {
+  const selected = sceneFonts(scene);
+  return t(mode === 'animated' ? 'export.animatedDescription' : 'export.staticDescription', {
+    font: selected.map(font => font.name).join(', '),
+    source: [...new Set(selected.map(font => font.source.name))].join(', '),
+  });
+}
+
 function times(stroke: Pick<Stroke, 'start' | 'end'>): { start: number; end: number } {
   const start = Math.max(0, finite(stroke.start));
   return { start, end: Math.max(start + 0.0001, finite(stroke.end, start)) };
@@ -94,7 +126,7 @@ function animatedPath(attributes: string, start: number, end: number, loop: bool
   return markup + '    </path>\n';
 }
 
-function brushSvg(stroke: Stroke, scene: Scene, mode: ExportMode, timeline: ReturnType<typeof getTimeline>, time?: number): string {
+function brushSvg(stroke: Stroke, scene: Scene, ink: string, mode: ExportMode, timeline: ReturnType<typeof getTimeline>, time?: number): string {
   const { eraseStart, eraseScale } = timeline;
   const brush = stroke.brush!;
   const { start, end } = times(stroke);
@@ -125,19 +157,22 @@ function brushSvg(stroke: Stroke, scene: Scene, mode: ExportMode, timeline: Retu
     if (complete || (time !== undefined && time >= Math.max(reveal, 0.0001) && (eraseTime === undefined || eraseTime < reveal))) paths.push(`    <path ${attributes}/>\n`);
     else if (time === undefined) paths.push(animatedPath(attributes, reveal, end, scene.settings.loop, timeline));
   }
-  return `  <g transform="${xml(stroke.transform)}" fill="${color(scene.settings.color, FALLBACK_INK)}" stroke="none">\n${paths.join('')}  </g>\n`;
+  return `  <g transform="${xml(stroke.transform)}" fill="${ink}" stroke="none">\n${paths.join('')}  </g>\n`;
 }
 
-function pathSvg(stroke: Stroke, scene: Scene, mode: ExportMode, timeline: ReturnType<typeof getTimeline>, time?: number): string {
-  if (stroke.brush) return brushSvg(stroke, scene, mode, timeline, time);
+function pathSvg(stroke: Stroke, scene: Scene, ink: string | undefined, mode: ExportMode, timeline: ReturnType<typeof getTimeline>, time?: number): string {
+  if (stroke.brush) return brushSvg(stroke, scene, ink ?? color(scene.settings.color, FALLBACK_INK), mode, timeline, time);
   const { eraseStart, eraseScale } = timeline;
-  const attributes = `d="${xml(stroke.d)}" transform="${xml(stroke.transform)}"`;
+  const scale = positive(stroke.appearance?.scale ?? scene.scale);
+  const strokeWidth = positive(stroke.appearance?.strokeWidth ?? scene.settings.strokeWidth, 2) / scale;
+  const paint = ink ? ` stroke="${ink}"` : '';
+  const size = stroke.appearance ? ` stroke-width="${number(strokeWidth)}"` : '';
+  const attributes = `d="${xml(stroke.d)}" transform="${xml(stroke.transform)}"${paint}${size}`;
   if (mode === 'static' && time === undefined) return `    <path ${attributes}/>\n`;
 
   const length = positive(stroke.length, 0.001);
   // The extra gap keeps round caps hidden while a stroke is still waiting.
-  const scale = positive(scene.scale);
-  const clearance = positive(scene.settings.strokeWidth, 2) / scale + 2;
+  const clearance = strokeWidth + 2;
   const hiddenOffset = number(length + clearance);
   const { start, end } = times(stroke);
   const dashAttributes = `pathLength="${number(length)}" stroke-dasharray="${number(length)} ${number(length + 2 * clearance)}"`;
@@ -159,22 +194,63 @@ export function exportSvg(scene: Scene, mode: ExportMode = 'animated', time?: nu
   const width = number(positive(scene.width));
   const height = number(positive(scene.height));
   const ink = color(scene.settings.color, FALLBACK_INK);
-  const strokeWidth = number(positive(scene.settings.strokeWidth, 2) / positive(scene.scale));
+  const strokeWidth = positive(scene.settings.strokeWidth, 2) / positive(scene.scale);
   const timeline = getTimeline(scene);
   const title = scene.text.trim() ? scene.text : t('app.title');
-  const font = fonts.find(item => item.id === scene.settings.fontId) ?? fonts[0];
-  const background = scene.settings.background === 'transparent'
+  const bounds = { x: 0, y: 0, width: positive(scene.width), height: positive(scene.height) };
+  const definitions: string[] = [];
+  const backgroundGradient = normalizeGradient(scene.settings.backgroundGradient);
+  if (backgroundGradient) definitions.push(gradientSvg('ink-background-gradient', backgroundGradient, bounds));
+  const background = scene.settings.background === 'transparent' && !backgroundGradient
     ? ''
-    : `  <rect width="${width}" height="${height}" fill="${color(scene.settings.background, '#ffffff')}"/>\n`;
+    : `  <rect width="${width}" height="${height}" fill="${backgroundGradient ? 'url(#ink-background-gradient)' : color(scene.settings.background, '#ffffff')}"/>\n`;
+  const image = isImageDataUrl(scene.settings.backgroundImage)
+    ? `  <image width="${width}" height="${height}" preserveAspectRatio="xMidYMid slice" href="${scene.settings.backgroundImage}"/>\n`
+    : '';
+  const paintGradients = new Map(scene.inkGradients?.map(entry => [entry.id, entry.bounds]));
+  const gradients = new Map<string, string>();
+  const placements = new Map<string, string>();
+  const paths = scene.strokes.map(stroke => {
+    const appearance = stroke.appearance;
+    const gradient = normalizeGradient(appearance ? appearance.inkGradient : scene.settings.inkGradient);
+    let paint = appearance ? color(appearance.color, FALLBACK_INK) : ink;
+    if (gradient) {
+      const runId = appearance?.gradientId ?? '';
+      const key = JSON.stringify([runId, gradient]);
+      let stopId = gradients.get(key);
+      if (!stopId) {
+        stopId = `ink-gradient-${gradients.size}`;
+        gradients.set(key, stopId);
+        definitions.push(gradientSvg(stopId, gradient, paintGradients.get(runId) ?? bounds));
+      }
+      const inverse = 1 / positive(appearance?.scale ?? scene.scale);
+      const translateX = -finite(stroke.origin?.x ?? 0) * inverse;
+      const translateY = -finite(stroke.origin?.y ?? 0) * inverse;
+      // Cancel the path's transform so adjacent glyphs use the same gradient coordinates.
+      const matrix = `matrix(${number(inverse, 12)} 0 0 ${number(inverse, 12)} ${number(translateX)} ${number(translateY)})`;
+      const placement = `${stopId} ${matrix}`;
+      let id = placements.get(placement);
+      if (!id) {
+        id = `ink-path-gradient-${placements.size}`;
+        placements.set(placement, id);
+        definitions.push(`    <linearGradient id="${id}" href="#${stopId}" gradientTransform="${matrix}"/>\n`);
+      }
+      paint = `url(#${id})`;
+    }
+    return pathSvg(stroke, scene, paint === ink ? undefined : paint, mode, timeline, time);
+  }).join('');
+  const attribution = sceneFonts(scene).map(font => `${font.name} from ${font.source.name}, ${font.source.url}`).join('. ');
 
   return '<?xml version="1.0" encoding="UTF-8"?>\n'
     + `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="ink-title ink-desc">\n`
     + `  <title id="ink-title">${xml(title)}</title>\n`
-    + `  <desc id="ink-desc">${xml(t(mode === 'animated' ? 'export.animatedDescription' : 'export.staticDescription', { font: font.name, source: font.source.name }))}</desc>\n`
-    + `  <metadata>Created with Ink. Font paths: ${xml(font.name)} from ${xml(font.source.name)}, ${xml(font.source.url)}.</metadata>\n`
+    + `  <desc id="ink-desc">${xml(getSceneDescription(scene, mode))}</desc>\n`
+    + `  <metadata>Created with Ink. Font paths: ${xml(attribution)}.</metadata>\n`
+    + (definitions.length ? `  <defs>\n${definitions.join('')}  </defs>\n` : '')
     + background
-    + `  <g fill="none" stroke="${ink}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">\n`
-    + scene.strokes.map((stroke) => pathSvg(stroke, scene, mode, timeline, time)).join('')
+    + image
+    + `  <g fill="none" stroke="${ink}" stroke-width="${number(strokeWidth)}" stroke-linecap="round" stroke-linejoin="round">\n`
+    + paths
     + '  </g>\n</svg>\n';
 }
 

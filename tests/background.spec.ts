@@ -192,7 +192,7 @@ for (const width of [1440, 900, 375, 320]) {
       await page.mouse.move(0, 0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       const group = (await page.locator('.appearance-group').boundingBox())!;
-      for (const control of await page.locator('.appearance-group input, .appearance-group button').all()) {
+      for (const control of await page.locator('.appearance-group input:visible, .appearance-group button:visible').all()) {
         const box = (await control.boundingBox())!;
         expect(box.x).toBeGreaterThanOrEqual(group.x);
         expect(box.x + box.width).toBeLessThanOrEqual(group.x + group.width);

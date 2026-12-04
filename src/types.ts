@@ -33,6 +33,12 @@ export interface FontData {
   };
 }
 
+export interface LinearGradient {
+  from: string;
+  to: string;
+  angle: number;
+}
+
 export interface RenderSettings {
   fontId: string;
   fontSize: number;
@@ -41,10 +47,13 @@ export interface RenderSettings {
   /** Speed multiplier: 1 is normal; 2 is twice as fast. */
   speed: number;
   color: string;
+  inkGradient?: LinearGradient | null;
   /** Baseline distance as a multiple of fontSize. */
   lineHeight: number;
   alignment: 'left' | 'center' | 'right';
   background: string;
+  backgroundGradient?: LinearGradient;
+  backgroundImage?: string;
   loop: boolean;
   /** Erase in writing order after holding the completed drawing. */
   erase?: boolean;
@@ -58,6 +67,25 @@ export interface RenderSettings {
   padding: number;
 }
 
+export type InlineStyle = Partial<Pick<RenderSettings, 'fontId' | 'fontSize' | 'strokeWidth' | 'speed' | 'color' | 'inkGradient'>>;
+
+/** Half-open range in the editor's original UTF-16 text. */
+export interface TextRun {
+  start: number;
+  end: number;
+  style: InlineStyle;
+}
+
+export interface ParagraphAlignment {
+  index: number;
+  alignment: RenderSettings['alignment'];
+}
+
+export interface TextFormatting {
+  runs: TextRun[];
+  paragraphs: ParagraphAlignment[];
+}
+
 export interface Stroke {
   d: string;
   transform: string;
@@ -67,6 +95,14 @@ export interface Stroke {
   start: number;
   end: number;
   brush?: BrushGeometry;
+  origin?: { x: number; y: number };
+  appearance?: {
+    scale: number;
+    strokeWidth: number;
+    color: string;
+    inkGradient?: LinearGradient;
+    gradientId?: string;
+  };
 }
 
 export interface BrushSegment {
@@ -104,4 +140,10 @@ export interface Scene {
   settings: RenderSettings;
   /** Conversion factor from source font coordinates to canvas pixels. */
   scale: number;
+  fontIds?: string[];
+  inkGradients?: {
+    id: string;
+    gradient: LinearGradient;
+    bounds: { x: number; y: number; width: number; height: number };
+  }[];
 }
