@@ -1,3 +1,4 @@
+import { MIN_FONT_SIZE } from './engine';
 import { fonts } from './fonts';
 import { icons } from './icons';
 import { getLocale, locales, t } from './i18n';
@@ -5,7 +6,7 @@ import type { MessageKey } from './i18n';
 import { MAX_PLAYBACK_SPEED } from './timeline';
 
 export const numericSettings = {
-  fontSize: { label: 'settings.size', min: 28, max: 96, step: 1, unit: 'px' },
+  fontSize: { label: 'settings.size', min: MIN_FONT_SIZE, max: 96, step: 1, unit: 'px' },
   lineHeight: { label: 'settings.lineHeight', min: 1.3, max: 2.4, step: 0.05, unit: '×' },
   speed: { label: 'settings.speed', min: 0.25, max: MAX_PLAYBACK_SPEED, step: 0.25, unit: '×' },
   strokeWidth: { label: 'settings.stroke', min: 0.8, max: 4, step: 0.1, unit: 'px' },

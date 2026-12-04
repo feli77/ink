@@ -377,11 +377,11 @@ test('numeric settings preserve unfinished input and normalize committed values'
   await page.locator('#settings-tab-writing').click();
   await page.locator('#erase').check();
   const controls = [
-    { tab: 'typography', key: 'fontSize', min: '28', max: '96', unaligned: '65.4', rounded: '65' },
+    { tab: 'typography', key: 'fontSize', min: '10', max: '96', unaligned: '65.4', rounded: '65' },
     { tab: 'typography', key: 'lineHeight', min: '1.3', max: '2.4', unaligned: '1.33', rounded: '1.35' },
     { tab: 'typography', key: 'strokeWidth', min: '0.8', max: '4', unaligned: '1.86', rounded: '1.9' },
-    { tab: 'writing', key: 'speed', min: '0.25', max: '5', unaligned: '1.37', rounded: '1.25' },
-    { tab: 'writing', key: 'eraseSpeed', min: '0.25', max: '5', unaligned: '1.37', rounded: '1.25' },
+    { tab: 'writing', key: 'speed', min: '0.25', max: '10', unaligned: '1.37', rounded: '1.25' },
+    { tab: 'writing', key: 'eraseSpeed', min: '0.25', max: '10', unaligned: '1.37', rounded: '1.25' },
   ];
   for (const { tab, key, min, max, unaligned, rounded } of controls) {
     await page.locator(`#settings-tab-${tab}`).click();
@@ -520,7 +520,7 @@ for (const width of [1440, 760, 375, 320]) {
     await expect(replay).toHaveAttribute('title', '重新播放');
 
     for (const { text, fontSize } of [
-      { text: 'Hi', fontSize: '28' },
+      { text: 'Hi', fontSize: '10' },
       { text: 'Hi', fontSize: '96' },
       { text: 'One\nTwo\nThree\nFour\nFive\nSix', fontSize: '96' },
     ]) {
@@ -536,7 +536,7 @@ for (const width of [1440, 760, 375, 320]) {
       expect(button.y + button.height).toBeLessThanOrEqual(transport.y + transport.height);
       await replay.click();
       expect(await page.locator('#drawing > svg').evaluate((svg: SVGSVGElement) => svg.animationsPaused())).toBe(false);
-      if (text === 'Hi' && fontSize === '28') {
+      if (text === 'Hi' && fontSize === '10') {
         await page.screenshot({ path: testInfo.outputPath('single-line-replay.png'), fullPage: true });
       }
     }

@@ -110,7 +110,7 @@ test('pauses and seeks the preview timeline without changing the canvas on resiz
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
-test('shows the default canvas directly and writes and erases at five times the normal speed', async ({ page }) => {
+test('shows the default canvas directly and writes and erases at ten times the normal speed', async ({ page }) => {
   await page.goto('/');
   await page.locator('#text').fill('Ink');
   await expect(page.locator('#export')).toBeEnabled();
@@ -122,15 +122,15 @@ test('shows the default canvas directly and writes and erases at five times the 
   const normalDuration = await duration();
 
   await page.locator('#settings-tab-writing').click();
-  await page.locator('#speed').fill('5');
-  await expect(page.locator('#speed-value')).toHaveValue('5');
-  await expect.poll(duration).toBeCloseTo(normalDuration / 5, 4);
+  await page.locator('#speed').fill('10');
+  await expect(page.locator('#speed-value')).toHaveValue('10');
+  await expect.poll(duration).toBeCloseTo(normalDuration / 10, 4);
 
   await page.locator('#erase').check();
   await page.locator('#holdDuration-value').fill('0');
-  await page.locator('#eraseSpeed').fill('5');
-  await expect(page.locator('#eraseSpeed-value')).toHaveValue('5');
-  await expect.poll(duration).toBeCloseTo(normalDuration * 2 / 5, 4);
+  await page.locator('#eraseSpeed').fill('10');
+  await expect(page.locator('#eraseSpeed-value')).toHaveValue('10');
+  await expect.poll(duration).toBeCloseTo(normalDuration * 2 / 10, 4);
 });
 
 test('switches setting tabs by keyboard and pointer without rebuilding the preview', async ({ page }) => {

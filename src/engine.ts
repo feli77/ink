@@ -5,6 +5,8 @@ import type { BrushGeometry, FontData, FontGlyph, FontPath, InlineStyle, RenderS
 
 export type { FontData, RenderSettings, Scene, Stroke } from './types';
 
+export const MIN_FONT_SIZE = 10;
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const fontRequests = new Map<string, Promise<FontData>>();
 const metricCache = new WeakMap<FontData, FontMetrics>();
@@ -121,7 +123,7 @@ function sanitizeSettings(settings: RenderSettings): RenderSettings {
   return {
     ...settings,
     width,
-    fontSize: finiteClamp(settings.fontSize, 8, 240, 56),
+    fontSize: finiteClamp(settings.fontSize, MIN_FONT_SIZE, 240, 56),
     strokeWidth: finiteClamp(settings.strokeWidth, 0.2, 24, 1.8),
     speed: finiteClamp(settings.speed, 0.1, MAX_PLAYBACK_SPEED, 1),
     lineHeight: finiteClamp(settings.lineHeight, 0.8, 3, 1.65),
@@ -201,7 +203,7 @@ function measureStyles(baseFont: FontData, settings: RenderSettings, formatting?
     const fontId = overrides.fontId ?? settings.fontId;
     const requestedFont = fontId === settings.fontId ? baseFont : resolveFont?.(fontId);
     const font = requestedFont ?? baseFont;
-    const fontSize = finiteClamp(overrides.fontSize ?? settings.fontSize, 8, 240, settings.fontSize);
+    const fontSize = finiteClamp(overrides.fontSize ?? settings.fontSize, MIN_FONT_SIZE, 240, settings.fontSize);
     const strokeWidth = finiteClamp(overrides.strokeWidth ?? settings.strokeWidth, 0.2, 24, settings.strokeWidth);
     const speed = finiteClamp(overrides.speed ?? settings.speed, 0.1, MAX_PLAYBACK_SPEED, settings.speed);
     const inkGradient = (overrides.inkGradient === undefined ? settings.inkGradient : overrides.inkGradient) ?? undefined;
