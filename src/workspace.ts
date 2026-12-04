@@ -2,13 +2,14 @@ import { fonts } from './fonts';
 import { icons } from './icons';
 import { getLocale, locales, t } from './i18n';
 import type { MessageKey } from './i18n';
+import { MAX_PLAYBACK_SPEED } from './timeline';
 
 export const numericSettings = {
   fontSize: { label: 'settings.size', min: 28, max: 96, step: 1, unit: 'px' },
   lineHeight: { label: 'settings.lineHeight', min: 1.3, max: 2.4, step: 0.05, unit: '×' },
-  speed: { label: 'settings.speed', min: 0.25, max: 3, step: 0.25, unit: '×' },
+  speed: { label: 'settings.speed', min: 0.25, max: MAX_PLAYBACK_SPEED, step: 0.25, unit: '×' },
   strokeWidth: { label: 'settings.stroke', min: 0.8, max: 4, step: 0.1, unit: 'px' },
-  eraseSpeed: { label: 'settings.eraseSpeed', min: 0.25, max: 3, step: 0.25, unit: '×' },
+  eraseSpeed: { label: 'settings.eraseSpeed', min: 0.25, max: MAX_PLAYBACK_SPEED, step: 0.25, unit: '×' },
   holdDuration: { label: 'settings.holdDuration', min: 0, max: 30, step: 0.1, unit: 's' },
   blankDuration: { label: 'settings.blankDuration', min: 0, max: 30, step: 0.1, unit: 's' },
 } as const;
@@ -108,12 +109,9 @@ export function workspaceMarkup(): string {
             <label class="sr-only" for="text" data-i18n="text.label">${t('text.label')}</label>
             <div class="text-editor">
               <div id="text-marks" aria-hidden="true"></div>
-              <textarea id="text" spellcheck="false" data-i18n-placeholder="text.placeholder" placeholder="${t('text.placeholder')}" aria-describedby="selection-note warning"></textarea>
+              <textarea id="text" spellcheck="false" data-i18n-placeholder="text.placeholder" placeholder="${t('text.placeholder')}" aria-describedby="warning"></textarea>
             </div>
-            <div class="inline-actions">
-              <p id="selection-note" class="selection-note"></p>
-              <button id="clear-formatting" class="text-button" type="button" hidden>${copy('studio.clearFormatting')}</button>
-            </div>
+            <button id="clear-formatting" type="button" hidden>${copy('studio.clearFormatting')}</button>
             <p id="warning" class="warning" role="status" hidden></p>
           </div>
         </section>
@@ -122,9 +120,7 @@ export function workspaceMarkup(): string {
             <h2 class="panel-title">${icons.canvas}${copy('preview.label')}</h2>
             <span id="canvas-size" class="canvas-size muted"></span>
           </div>
-          <div class="canvas-preview">
-            <div class="paper-area"><div id="paper" class="paper checkered"><div id="drawing" class="drawing"></div><div id="empty" class="empty-state"><span id="empty-message">${t('preview.loading')}</span><button id="retry" type="button" data-i18n="preview.retry" hidden>${t('preview.retry')}</button></div></div></div>
-          </div>
+          <div class="paper-area"><div id="paper" class="paper checkered"><div id="drawing" class="drawing"></div><div id="empty" class="empty-state"><span id="empty-message">${t('preview.loading')}</span><button id="retry" type="button" data-i18n="preview.retry" hidden>${t('preview.retry')}</button></div></div></div>
           <div class="transport">
             <button id="play-toggle" class="replay-control play-control" type="button" disabled>${icons.play}</button>
             <button id="replay" class="replay-control" type="button" data-i18n-aria-label="player.replay" data-i18n-title="player.replay" aria-label="${t('player.replay')}" title="${t('player.replay')}" disabled>${icons.replay}</button>
@@ -146,10 +142,7 @@ export function workspaceMarkup(): string {
       <section class="inspector" aria-labelledby="inspector-title">
         <div class="panel-heading">
           <h2 id="inspector-title" class="panel-title">${icons.settings}${copy('studio.inspector')}</h2>
-        </div>
-        <div class="scope-row">
-          <span id="format-scope"></span>
-          <button id="change-scope" class="text-button" type="button" hidden></button>
+          <button id="change-scope" class="scope-control" type="button" data-i18n-aria-label="studio.editSelection" aria-pressed="false" hidden>${icons.selection}</button>
         </div>
         <div id="settings-tabs" class="settings-tabs" role="tablist" aria-labelledby="inspector-title">
           ${settingsTabs.map(({ id, label }, index) => `<button type="button" id="settings-tab-${id}" role="tab" aria-controls="settings-panel-${id}" aria-selected="${index === 0}" tabindex="${index === 0 ? 0 : -1}">${copy(label)}</button>`).join('')}

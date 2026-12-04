@@ -9,7 +9,7 @@ async function selectText(page: Page, start: number, end: number) {
     editor.focus();
     editor.setSelectionRange(range.start, range.end);
   }, { start, end });
-  await expect(page.locator('#format-scope')).toHaveText(`${end - start} selected`);
+  await expect(page.getByRole('button', { name: 'Edit selection', pressed: true })).toBeVisible();
 }
 
 function readDraft(page: Page): Promise<{ text: string; settings: RenderSettings; formatting: TextFormatting }> {
@@ -32,19 +32,19 @@ test('styles selected words independently and aligns their entire paragraph', as
   await page.locator('#alignment [data-alignment="center"]').click();
   await expect(page.locator('#export')).toBeEnabled();
   await expect(page.locator('#text-marks .formatted')).toHaveText('word');
-  await expect(page.locator('#drawing metadata')).toContainText('Satisfy');
+  await expect(page.locator('#drawing metadata')).toContainText('Ink Flourish');
   await expect(page.locator('#drawing metadata')).toContainText('Caveat');
   await expect(page.locator('#drawing > svg > g > g[fill="#ae5fdf"]').first()).toBeAttached();
 
   const draft = await readDraft(page);
-  expect(draft.settings).toMatchObject({ fontId: 'satisfy', fontSize: 56, strokeWidth: 1.8, speed: 1, color: '#171717', alignment: 'left' });
+  expect(draft.settings).toMatchObject({ fontId: 'ink-flourish', fontSize: 56, strokeWidth: 1.8, speed: 1, color: '#171717', alignment: 'left' });
   expect(draft.formatting).toEqual({
     runs: [{ start: 6, end: 10, style: { fontId: 'caveat', fontSize: 84, strokeWidth: 3.2, speed: 2, color: '#ae5fdf', inkGradient: null } }],
     paragraphs: [{ index: 0, alignment: 'center' }],
   });
 
   await page.locator('#change-scope').click();
-  await expect(page.locator('#font')).toHaveValue('satisfy');
+  await expect(page.locator('#font')).toHaveValue('ink-flourish');
   await page.locator('#fontSize-value').fill('60');
   await page.locator('#change-scope').click();
   await expect(page.locator('#fontSize-value')).toHaveValue('84');
@@ -108,6 +108,29 @@ test('pauses and seeks the preview timeline without changing the canvas on resiz
   await page.setViewportSize({ width: 320, height: 800 });
   await expect(svg).toHaveAttribute('viewBox', viewBox!);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('shows the default canvas directly and writes and erases at five times the normal speed', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#text').fill('Ink');
+  await expect(page.locator('#export')).toBeEnabled();
+  await expect(page.locator('#font')).toHaveValue('ink-flourish');
+  await expect(page.locator('#change-scope')).toBeHidden();
+  await expect(page.locator('.paper-area')).toHaveCSS('background-image', 'none');
+  await expect(page.locator('.paper-area')).toHaveCSS('padding', '0px');
+  const duration = async () => Number(await page.locator('#seek').getAttribute('max'));
+  const normalDuration = await duration();
+
+  await page.locator('#settings-tab-writing').click();
+  await page.locator('#speed').fill('5');
+  await expect(page.locator('#speed-value')).toHaveValue('5');
+  await expect.poll(duration).toBeCloseTo(normalDuration / 5, 4);
+
+  await page.locator('#erase').check();
+  await page.locator('#holdDuration-value').fill('0');
+  await page.locator('#eraseSpeed').fill('5');
+  await expect(page.locator('#eraseSpeed-value')).toHaveValue('5');
+  await expect.poll(duration).toBeCloseTo(normalDuration * 2 / 5, 4);
 });
 
 test('switches setting tabs by keyboard and pointer without rebuilding the preview', async ({ page }) => {

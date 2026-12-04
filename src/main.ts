@@ -120,7 +120,7 @@ const colorControls = colorKeys.map(key => {
 });
 type ColorControl = typeof colorControls[number];
 const defaults: RenderSettings = {
-  fontId: 'satisfy', fontSize: 56, strokeWidth: 1.8, speed: 1, color: '#171717',
+  fontId: fonts[0].id, fontSize: 56, strokeWidth: 1.8, speed: 1, color: '#171717',
   lineHeight: 1.65, alignment: 'left', background: 'transparent', loop: false, width: 720, padding: 32,
   erase: false, eraseSpeed: 1, holdDuration: 1, blankDuration: 1,
 };
@@ -310,13 +310,8 @@ function updateLabels(): void {
   $<HTMLFieldSetElement>('erase-settings').disabled = !settings.erase;
   $('count').textContent = t('text.count', { count: Array.from(text).length });
   const range = activeRange();
-  const selectedText = selection ? text.slice(selection.start, selection.end) : '';
-  const selectedLabel = t('studio.selection', { count: Array.from(selectedText).length });
-  $('selection-note').textContent = selection ? selectedLabel : t('studio.selectText');
-  $('format-scope').textContent = range ? selectedLabel : t('studio.defaults');
-  $('format-scope').parentElement!.classList.toggle('is-selection', Boolean(range));
   $('change-scope').hidden = !selection;
-  $('change-scope').textContent = t(range ? 'studio.editDefaults' : 'studio.editSelection');
+  $('change-scope').setAttribute('aria-pressed', String(Boolean(range)));
   const paragraphSelection = range && paragraphRange(text, range);
   $('clear-formatting').hidden = !range || !paragraphSelection || !(
     formatting.runs.some(run => run.start < range.end && run.end > range.start)

@@ -1,9 +1,10 @@
 import type { Scene } from './types';
 
 export const DEFAULT_HOLD_SECONDS = 1;
+export const MAX_PLAYBACK_SPEED = 5;
 
 export function eraseSpeedMultiplier(value: number | undefined): number {
-  return value !== undefined && Number.isFinite(value) ? Math.min(3, Math.max(0.25, value)) : 1;
+  return value !== undefined && Number.isFinite(value) ? Math.min(MAX_PLAYBACK_SPEED, Math.max(0.25, value)) : 1;
 }
 
 export function holdSeconds(value: number | undefined): number {

@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const definition of sampledFonts) {
-  test(`${definition.name} switches to native widths, exports standalone SVG and persists the selection`, async ({ page }) => {
+  test(`${definition.name} uses native widths, exports standalone SVG and persists the selection`, async ({ page }) => {
     await page.unroute('/');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
@@ -96,13 +96,13 @@ test('sampled fonts download on selection and reuse their local cache', async ({
   });
   await page.goto('/');
   await expect(page.locator('#export')).toBeEnabled();
-  expect(requests).toEqual(['/fonts/satisfy.json']);
+  expect(requests).toEqual(['/fonts/ink-flourish.json']);
   for (const definition of [...sampledFonts, ...sampledFonts]) {
     await page.locator('#font').selectOption(definition.id);
     await expect(page.locator('#drawing metadata')).toContainText(`Font paths: ${definition.name} from Tegaki`);
     await expect(page.locator('#export')).toBeEnabled();
   }
-  expect(requests).toEqual(['/fonts/satisfy.json', ...sampledFonts.map(font => font.url)]);
+  expect(requests).toEqual(sampledFonts.map(font => font.url));
 });
 
 for (const loop of [false, true]) {

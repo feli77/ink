@@ -206,7 +206,7 @@ for (const width of [1440, 768, 601, 375, 320]) {
     }
     const drawing = page.locator('#drawing > svg');
     expect(await drawing.evaluate((svg: SVGSVGElement) => svg.animationsPaused())).toBe(true);
-    expect(await drawing.evaluate(svg => Number.parseFloat(getComputedStyle(svg.querySelector('path:last-child')!).strokeDashoffset))).toBeCloseTo(0, 3);
+    await expect(drawing.locator('path').last()).toHaveCSS('opacity', '1');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('erase-settings.png'), fullPage: true });
     await page.locator('#replay').click();
@@ -380,8 +380,8 @@ test('numeric settings preserve unfinished input and normalize committed values'
     { tab: 'typography', key: 'fontSize', min: '28', max: '96', unaligned: '65.4', rounded: '65' },
     { tab: 'typography', key: 'lineHeight', min: '1.3', max: '2.4', unaligned: '1.33', rounded: '1.35' },
     { tab: 'typography', key: 'strokeWidth', min: '0.8', max: '4', unaligned: '1.86', rounded: '1.9' },
-    { tab: 'writing', key: 'speed', min: '0.25', max: '3', unaligned: '1.37', rounded: '1.25' },
-    { tab: 'writing', key: 'eraseSpeed', min: '0.25', max: '3', unaligned: '1.37', rounded: '1.25' },
+    { tab: 'writing', key: 'speed', min: '0.25', max: '5', unaligned: '1.37', rounded: '1.25' },
+    { tab: 'writing', key: 'eraseSpeed', min: '0.25', max: '5', unaligned: '1.37', rounded: '1.25' },
   ];
   for (const { tab, key, min, max, unaligned, rounded } of controls) {
     await page.locator(`#settings-tab-${tab}`).click();
@@ -615,7 +615,7 @@ test('reduced motion shows completed text and retains manual playback', async ({
   await expect(page.locator('#export')).toBeEnabled();
   const drawing = page.locator('#drawing > svg');
   expect(await drawing.evaluate((svg: SVGSVGElement) => svg.animationsPaused())).toBe(true);
-  expect(await drawing.evaluate(svg => Number.parseFloat(getComputedStyle(svg.querySelector('path:last-child')!).strokeDashoffset))).toBeCloseTo(0, 3);
+  await expect(drawing.locator('path').last()).toHaveCSS('opacity', '1');
   await page.locator('#replay').click();
   expect(await drawing.evaluate((svg: SVGSVGElement) => svg.animationsPaused())).toBe(false);
   expect(await drawing.evaluate((svg: SVGSVGElement) => svg.getCurrentTime())).toBeLessThan(1);
@@ -623,12 +623,12 @@ test('reduced motion shows completed text and retains manual playback', async ({
 });
 
 test('a failed font request can be retried', async ({ page }) => {
-  await page.route('**/fonts/satisfy.json', route => route.fulfill({ status: 503, body: '' }));
+  await page.route('**/fonts/ink-flourish.json', route => route.fulfill({ status: 503, body: '' }));
   await page.reload();
   await expect(page.locator('#retry')).toBeVisible();
   await expect(page.locator('#export')).toBeDisabled();
   await expect(page.locator('#replay')).toBeDisabled();
-  await page.unroute('**/fonts/satisfy.json');
+  await page.unroute('**/fonts/ink-flourish.json');
   await page.locator('#retry').click();
   await expect(page.locator('#export')).toBeEnabled();
   await expect(page.locator('#retry')).toBeHidden();

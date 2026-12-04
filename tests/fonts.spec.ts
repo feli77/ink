@@ -6,7 +6,7 @@ import sourceGlyphs from './fixtures/svg-font-glyphs.json' with { type: 'json' }
 
 test.use({ locale: 'zh-CN', reducedMotion: 'reduce' });
 
-test('removed EMS draft fonts fall back to Satisfy while keeping text and settings', async ({ page }) => {
+test('removed EMS draft fonts fall back to Ink Flourish while keeping text and settings', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('ink.draft.v1', JSON.stringify({
       text: 'Keep this draft.',
@@ -19,16 +19,16 @@ test('removed EMS draft fonts fall back to Satisfy while keeping text and settin
   });
   await page.goto('/');
   await expect(page.locator('#export')).toBeEnabled();
-  await expect(page.locator('#font')).toHaveValue('satisfy');
+  await expect(page.locator('#font')).toHaveValue('ink-flourish');
   expect(await page.locator('#font option[value^="ems-"]').evaluateAll(options => options.map(option => option.getAttribute('value')))).toEqual(['ems-tech', 'ems-nixish']);
   await expect(page.locator('#text')).toHaveValue('Keep this draft.');
   await expect(page.locator('#drawing title')).toHaveText('Keep this draft.');
   await expect(page.locator('#fontSize-value')).toHaveValue('64');
   await expect(page.locator('#drawing > svg > g')).toHaveAttribute('stroke', '#123456');
-  expect(requests).toEqual(['/fonts/satisfy.json']);
+  expect(requests).toEqual(['/fonts/ink-flourish.json']);
 });
 
-for (const definition of fonts.slice(1).filter(font => font.source.name !== 'Tegaki')) {
+for (const definition of fonts.filter(font => font.source.name !== 'Tegaki')) {
   test(`${definition.name} switches preview and SVG exports to its strokes and survives reload`, async ({ page }) => {
     const text = 'Hello, Ink!\nWrite 123.';
     const font: FontData = JSON.parse(readFileSync(`public${definition.url}`, 'utf8'));
@@ -137,7 +137,7 @@ test('loads fonts on demand, retries a failed switch and reuses downloaded fonts
   });
   await page.goto('/');
   await expect(page.locator('#export')).toBeEnabled();
-  expect(requests).toEqual(['/fonts/satisfy.json']);
+  expect(requests).toEqual(['/fonts/ink-flourish.json']);
   await page.route('**/fonts/pacifico.json', route => route.fulfill({ status: 503, body: '' }));
   await page.locator('#font').selectOption('pacifico');
   await expect(page.locator('#retry')).toBeVisible();
@@ -146,11 +146,11 @@ test('loads fonts on demand, retries a failed switch and reuses downloaded fonts
   await page.locator('#retry').click();
   await expect(page.locator('#export')).toBeEnabled();
   await expect(page.locator('#drawing metadata')).toContainText('Pacifico');
-  await page.locator('#font').selectOption('satisfy');
-  await expect(page.locator('#drawing metadata')).toContainText('Satisfy');
+  await page.locator('#font').selectOption('ink-flourish');
+  await expect(page.locator('#drawing metadata')).toContainText('Ink Flourish');
   await page.locator('#font').selectOption('pacifico');
   await expect(page.locator('#drawing metadata')).toContainText('Pacifico');
-  expect(requests).toEqual(['/fonts/satisfy.json', '/fonts/pacifico.json', '/fonts/pacifico.json']);
+  expect(requests).toEqual(['/fonts/ink-flourish.json', '/fonts/pacifico.json', '/fonts/pacifico.json']);
 });
 
 test('a late font response keeps the most recently selected font active', async ({ page }) => {

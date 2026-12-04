@@ -17,8 +17,8 @@ test('alignment icon buttons update preview and export, support the keyboard and
     await expect(button).toHaveText('');
     await expect(button.locator('svg')).toHaveAttribute('aria-hidden', 'true');
   }
-  const firstStroke = page.locator('#drawing path').first();
-  const strokeX = () => firstStroke.evaluate((path: SVGPathElement) => path.transform.baseVal.consolidate()!.matrix.e);
+  const firstStroke = page.locator('#drawing > svg > g > *').first();
+  const strokeX = () => firstStroke.evaluate((stroke: SVGGraphicsElement) => stroke.transform.baseVal.consolidate()!.matrix.e);
   const leftX = await strokeX();
   await center.click();
   await expect(center).toHaveAttribute('aria-pressed', 'true');

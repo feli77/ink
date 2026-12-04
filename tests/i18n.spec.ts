@@ -120,12 +120,12 @@ test('translates accessible labels, warnings, empty states and export results im
   const stream = await (await downloadEvent).createReadStream();
   let data = '';
   for await (const chunk of stream!) data += chunk.toString();
-  expect(data).toContain('Animated handwriting strokes. Font paths: Vara.js / Satisfy.');
+  expect(data).toContain('Animated handwriting strokes. Font paths: Tegaki / Ink Flourish.');
   await expect(page.locator('#status')).toBeEmpty();
   await page.locator('#language-toggle').click();
   await page.getByRole('menuitemradio', { name: '简体中文', exact: true }).click();
   await expect(page.locator('#status')).toBeEmpty();
-  await expect(page.locator('#drawing desc')).toHaveText('手写笔画动画。字体路径来源：Vara.js / Satisfy。');
+  await expect(page.locator('#drawing desc')).toHaveText('手写笔画动画。字体路径来源：Tegaki / Ink Flourish。');
 
   await page.evaluate(() => { URL.createObjectURL = () => { throw new Error('Simulated export failure'); }; });
   await page.locator('#export').click();
@@ -182,7 +182,7 @@ test('supports keyboard navigation, focus return and outside dismissal', async (
 
 test('translates loading and failed font states and retains retry behavior', async ({ page }) => {
   let rejectFont: (() => Promise<void>) | undefined;
-  await page.route('**/fonts/satisfy.json', route => {
+  await page.route('**/fonts/ink-flourish.json', route => {
     rejectFont = () => route.fulfill({ status: 503, body: '' });
   });
   await page.goto('/');
@@ -198,7 +198,7 @@ test('translates loading and failed font states and retains retry behavior', asy
   await page.getByRole('menuitemradio', { name: 'Deutsch' }).click();
   await expect(page.locator('#status')).toContainText('Schriftart konnte nicht geladen werden.');
   await expect(page.locator('#empty-message')).toContainText('Schriftart konnte nicht geladen werden.');
-  await page.unroute('**/fonts/satisfy.json');
+  await page.unroute('**/fonts/ink-flourish.json');
   await page.getByRole('button', { name: 'Erneut versuchen' }).click();
   await expect(page.locator('#export')).toBeEnabled();
   await expect(page.locator('#empty')).toBeHidden();

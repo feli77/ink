@@ -1,5 +1,5 @@
 import { exportSvg } from './export';
-import { eraseSpeedMultiplier, getTimeline, holdSeconds } from './timeline';
+import { eraseSpeedMultiplier, getTimeline, holdSeconds, MAX_PLAYBACK_SPEED } from './timeline';
 import { createBrush } from './brush';
 import type { BrushGeometry, FontData, FontGlyph, FontPath, InlineStyle, RenderSettings, Scene, Stroke, TextFormatting } from './types';
 
@@ -123,7 +123,7 @@ function sanitizeSettings(settings: RenderSettings): RenderSettings {
     width,
     fontSize: finiteClamp(settings.fontSize, 8, 240, 56),
     strokeWidth: finiteClamp(settings.strokeWidth, 0.2, 24, 1.8),
-    speed: finiteClamp(settings.speed, 0.1, 10, 1),
+    speed: finiteClamp(settings.speed, 0.1, MAX_PLAYBACK_SPEED, 1),
     lineHeight: finiteClamp(settings.lineHeight, 0.8, 3, 1.65),
     padding: finiteClamp(settings.padding, 0, width / 2 - 1, 32),
     alignment: ['left', 'center', 'right'].includes(settings.alignment) ? settings.alignment : 'left',
@@ -203,7 +203,7 @@ function measureStyles(baseFont: FontData, settings: RenderSettings, formatting?
     const font = requestedFont ?? baseFont;
     const fontSize = finiteClamp(overrides.fontSize ?? settings.fontSize, 8, 240, settings.fontSize);
     const strokeWidth = finiteClamp(overrides.strokeWidth ?? settings.strokeWidth, 0.2, 24, settings.strokeWidth);
-    const speed = finiteClamp(overrides.speed ?? settings.speed, 0.1, 10, settings.speed);
+    const speed = finiteClamp(overrides.speed ?? settings.speed, 0.1, MAX_PLAYBACK_SPEED, settings.speed);
     const inkGradient = (overrides.inkGradient === undefined ? settings.inkGradient : overrides.inkGradient) ?? undefined;
     const scale = fontSize / font.p.tf;
     let measurement = fontMetrics.get(font);

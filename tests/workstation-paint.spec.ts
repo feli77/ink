@@ -28,10 +28,10 @@ test('keeps independent ink and canvas gradients across a draft reload', async (
   await page.locator('#background-gradient-angle').fill('25');
 
   const svg = page.locator('#drawing > svg');
-  const inkPath = svg.locator(':scope > g > path').first();
+  const inkStroke = svg.locator(':scope > g > g[stroke="none"]').first();
   const canvas = svg.locator(':scope > rect');
   await expect(exported).toBeEnabled();
-  await expect(inkPath).toHaveAttribute('stroke', /^url\(#ink-path-gradient-/);
+  await expect(inkStroke).toHaveAttribute('fill', /^url\(#ink-path-gradient-/);
   await expect(canvas).toHaveAttribute('fill', 'url(#ink-background-gradient)');
 
   await page.reload();
@@ -45,11 +45,11 @@ test('keeps independent ink and canvas gradients across a draft reload', async (
   await expect(page.locator('#background-gradient-from')).toHaveValue('#ffddaa');
   await expect(page.locator('#background-gradient-to')).toHaveValue('#cbdcff');
   await expect(page.locator('#background-gradient-angle')).toHaveValue('25');
-  await expect(inkPath).toHaveAttribute('stroke', /^url\(#ink-path-gradient-/);
+  await expect(inkStroke).toHaveAttribute('fill', /^url\(#ink-path-gradient-/);
   await expect(canvas).toHaveAttribute('fill', 'url(#ink-background-gradient)');
 
   await (await openGradient(page, 'ink')).uncheck();
-  await expect(inkPath).not.toHaveAttribute('stroke', /^url\(/);
+  await expect(inkStroke).toHaveAttribute('fill', '#171717');
   await expect(canvas).toHaveAttribute('fill', 'url(#ink-background-gradient)');
 });
 
