@@ -40,6 +40,31 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = workspaceMarkup();
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const themeToggle = $<HTMLButtonElement>('theme-toggle');
 
+const settingsTabs = [...$('settings-tabs').querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+settingsTabs.forEach((tab, index) => {
+  tab.addEventListener('click', () => {
+    for (const candidate of settingsTabs) {
+      const active = candidate === tab;
+      candidate.setAttribute('aria-selected', String(active));
+      candidate.tabIndex = active ? 0 : -1;
+      $(candidate.getAttribute('aria-controls')!).hidden = !active;
+    }
+  });
+  tab.addEventListener('keydown', event => {
+    let next: number;
+    switch (event.key) {
+      case 'ArrowLeft': next = (index + settingsTabs.length - 1) % settingsTabs.length; break;
+      case 'ArrowRight': next = (index + 1) % settingsTabs.length; break;
+      case 'Home': next = 0; break;
+      case 'End': next = settingsTabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    settingsTabs[next].click();
+    settingsTabs[next].focus();
+  });
+});
+
 function updateTheme(): void {
   const theme = preferredTheme ?? (systemTheme.matches ? 'dark' : 'light');
   document.documentElement.dataset.theme = theme;

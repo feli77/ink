@@ -23,9 +23,12 @@ test('styles selected words independently and aligns their entire paragraph', as
   await page.locator('#font').selectOption('caveat');
   await page.locator('#fontSize-value').fill('84');
   await page.locator('#strokeWidth-value').fill('3.2');
+  await page.locator('#settings-tab-writing').click();
   await page.locator('#speed-value').fill('2');
+  await page.locator('#settings-tab-appearance').click();
   await page.locator('#color').fill('#ae5fdf');
   await expect(page.locator('#palette [data-color="#ae5fdf"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#settings-tab-typography').click();
   await page.locator('#alignment [data-alignment="center"]').click();
   await expect(page.locator('#export')).toBeEnabled();
   await expect(page.locator('#text-marks .formatted')).toHaveText('word');
@@ -63,7 +66,9 @@ test('keeps styles with their text when editing across run and paragraph boundar
   const editor = page.locator('#text');
   await editor.fill('ABCCDE\nFG');
   await selectText(page, 2, 4);
+  await page.locator('#settings-tab-appearance').click();
   await page.locator('#palette [data-color="#ff677d"]').click();
+  await page.locator('#settings-tab-typography').click();
   await page.locator('#alignment [data-alignment="right"]').click();
   await selectText(page, 7, 9);
   await page.locator('#alignment [data-alignment="center"]').click();
@@ -103,4 +108,33 @@ test('pauses and seeks the preview timeline without changing the canvas on resiz
   await page.setViewportSize({ width: 320, height: 800 });
   await expect(svg).toHaveAttribute('viewBox', viewBox!);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('switches setting tabs by keyboard and pointer without rebuilding the preview', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#export')).toBeEnabled();
+  const drawing = (await page.locator('#drawing > svg').elementHandle())!;
+  const tablist = page.getByRole('tablist', { name: 'Properties' });
+  const typography = tablist.getByRole('tab', { name: 'Font & layout' });
+  const appearance = tablist.getByRole('tab', { name: 'Color & canvas' });
+  const writing = tablist.getByRole('tab', { name: 'Writing & playback' });
+  await expect(typography).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel')).toHaveAccessibleName('Font & layout');
+
+  await typography.press('ArrowLeft');
+  await expect(writing).toBeFocused();
+  await expect(page.getByRole('tabpanel')).toHaveAccessibleName('Writing & playback');
+  await writing.press('ArrowRight');
+  await expect(typography).toBeFocused();
+  await typography.press('End');
+  await expect(writing).toBeFocused();
+  await writing.press('Home');
+  await expect(typography).toBeFocused();
+
+  await appearance.click();
+  await expect(tablist.getByRole('tab', { selected: true })).toHaveText('Color & canvas');
+  await expect(page.getByRole('tabpanel')).toHaveAccessibleName('Color & canvas');
+  await appearance.press('Tab');
+  await expect(page.locator('#color-value')).toBeFocused();
+  expect(await drawing.evaluate(element => element === document.querySelector('#drawing > svg'))).toBe(true);
 });

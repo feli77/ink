@@ -78,6 +78,7 @@ test('shows transparent artwork over the preview checkerboard in both themes and
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await page.locator('#text').fill('Keep these colors');
+  await page.locator('#settings-tab-appearance').click();
   await page.locator('#color-value').fill('#123456');
   await expect(page.locator('#export')).toBeEnabled();
   const svg = page.locator('#drawing > svg');

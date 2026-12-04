@@ -64,13 +64,13 @@ for (const width of [1440, 375]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     await expect(page.locator('#export')).toBeEnabled();
+    const themeToggle = page.locator('#theme-toggle');
+    const toggleWithoutHover = () => themeToggle.evaluate((button: HTMLButtonElement) => button.click());
     await page.mouse.move(0, 0);
     const light = await sampleViewport(page);
-    await page.locator('#theme-toggle').click();
-    await page.mouse.move(0, 0);
+    await toggleWithoutHover();
     const dark = await sampleViewport(page);
-    await page.locator('#theme-toggle').click();
-    await page.mouse.move(0, 0);
+    await toggleWithoutHover();
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
     // Composited snapshots can antialias text differently from the live page.
@@ -82,9 +82,8 @@ for (const width of [1440, 375]) {
       const previous = (theme === 'dark' ? light : dark).map(pixel => pixel.color);
       const next = (theme === 'dark' ? dark : light).map(pixel => pixel.color);
       const painted = new Set<number>();
-      await page.locator('#theme-toggle').click();
+      await toggleWithoutHover();
       await pauseBrush(page);
-      await page.mouse.move(0, 0);
       for (const progress of [0, 0.15, 0.4, 0.65, 0.85, 1]) {
         await seekBrush(page, progress);
         const pixels = (await sampleViewport(page)).map(pixel => pixel.color);

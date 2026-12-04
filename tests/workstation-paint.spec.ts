@@ -16,6 +16,7 @@ test('keeps independent ink and canvas gradients across a draft reload', async (
   await page.goto('/');
   const exported = page.locator('#export');
   await expect(exported).toBeEnabled();
+  await page.locator('#settings-tab-appearance').click();
 
   await (await openGradient(page, 'ink')).check();
   await page.locator('#ink-gradient-from').fill('#2454af');
@@ -35,6 +36,7 @@ test('keeps independent ink and canvas gradients across a draft reload', async (
 
   await page.reload();
   await expect(exported).toBeEnabled();
+  await page.locator('#settings-tab-appearance').click();
   await expect(page.locator('#ink-gradient-toggle')).toBeChecked();
   await expect(page.locator('#ink-gradient-from')).toHaveValue('#2454af');
   await expect(page.locator('#ink-gradient-to')).toHaveValue('#ed6c40');
@@ -55,6 +57,7 @@ test('uploads an image over the canvas gradient, embeds it in SVG, and persists 
   await page.goto('/');
   const exported = page.locator('#export');
   await expect(exported).toBeEnabled();
+  await page.locator('#settings-tab-appearance').click();
   await (await openGradient(page, 'background')).check();
   const art = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
@@ -86,6 +89,7 @@ test('uploads an image over the canvas gradient, embeds it in SVG, and persists 
 
   await page.reload();
   await expect(image).toHaveAttribute('href', /^data:image\/[a-z]+;base64,/);
+  await page.locator('#settings-tab-appearance').click();
   await expect(page.locator('#background-filename')).toHaveText('canvas-art.png');
   await page.locator('#remove-background').click();
   await expect(image).toHaveCount(0);
@@ -94,6 +98,7 @@ test('uploads an image over the canvas gradient, embeds it in SVG, and persists 
 
   await page.reload();
   await expect(exported).toBeEnabled();
+  await page.locator('#settings-tab-appearance').click();
   await expect(image).toHaveCount(0);
   await expect(page.locator('#remove-background')).toBeHidden();
 });

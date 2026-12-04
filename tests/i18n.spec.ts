@@ -39,9 +39,11 @@ test('switches every language without replacing the drawing or losing editor set
   await page.locator('#text').fill('Keep this draft.');
   await page.locator('#font').selectOption('parisienne');
   await page.locator('#fontSize-value').fill('64');
-  await page.locator('#color-value').fill('#123456');
   await page.locator('#alignment [data-alignment="right"]').click();
+  await page.locator('#settings-tab-appearance').click();
+  await page.locator('#color-value').fill('#123456');
   await page.locator('#background-palette [data-color="transparent"]').click();
+  await page.locator('#settings-tab-writing').click();
   await page.locator('#loop').check();
   await expect(page.locator('#export')).toBeEnabled();
   const svg = (await page.locator('#drawing > svg').elementHandle())!;
@@ -64,6 +66,7 @@ test('switches every language without replacing the drawing or losing editor set
     await expect(page.locator('#alignment [data-alignment="right"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#background-palette [data-color="transparent"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#loop')).toBeChecked();
+    await expect(page.locator('#settings-tab-writing')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#export-mode')).toHaveCount(0);
     await expect(page.locator('#export-png')).toHaveText('PNG');
     await expect(page.locator('#export-gif')).toHaveText('GIF');
@@ -91,6 +94,7 @@ test('translates accessible labels, warnings, empty states and export results im
   for (const name of ['左对齐', '居中', '右对齐']) {
     await expect(alignment.getByRole('button', { name, exact: true })).toHaveAttribute('title', name);
   }
+  await page.locator('#settings-tab-appearance').click();
   await expect(page.getByRole('textbox', { name: '十六进制笔画颜色' })).toHaveAttribute('title', /输入 3 位或 6 位/);
   await expect(page.locator('.swatch').first()).toHaveAccessibleName('笔画颜色 #a8e6cf');
   await expect(page.locator('#text')).toHaveAttribute('placeholder', '写下一句话…');
@@ -102,6 +106,7 @@ test('translates accessible labels, warnings, empty states and export results im
   await page.locator('#language-toggle').click();
   await page.getByRole('menuitemradio', { name: 'English', exact: true }).click();
   await expect(page.locator('#empty-message')).toHaveText('Write something to start your handwriting animation');
+  await page.locator('#settings-tab-typography').click();
   for (const name of ['Left', 'Center', 'Right']) {
     await expect(page.getByRole('group', { name: 'Alignment', exact: true }).getByRole('button', { name, exact: true })).toHaveAttribute('title', name);
   }
@@ -235,6 +240,7 @@ for (const width of [1440, 768, 601, 375, 320]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     await expect(page.locator('#export')).toBeEnabled();
+    await page.locator('#settings-tab-writing').click();
     await page.locator('#erase').check();
     for (const name of ['Deutsch', 'Русский', '한국어']) {
       await page.locator('#language-toggle').click();
@@ -246,7 +252,7 @@ for (const width of [1440, 768, 601, 375, 320]) {
       await page.getByRole('menuitemradio', { name }).click();
       await expect(page.locator('#export')).toBeEnabled();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      for (const control of await page.locator('.preview-control, .label-row').all()) {
+      for (const control of await page.locator('.preview-control, .label-row:visible, .settings-tabs button').all()) {
         expect(await control.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
       }
       const panel = (await page.locator('#erase-settings').boundingBox())!;

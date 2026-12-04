@@ -5,6 +5,7 @@ test.use({ locale: 'zh-CN', colorScheme: 'light' });
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#export')).toBeEnabled();
+  await page.locator('#settings-tab-appearance').click();
 });
 
 test('starts with transparent, black and white swatches and shows chosen backgrounds in both themes', async ({ page }) => {
@@ -53,6 +54,7 @@ test('saves committed background colors separately from stroke colors and restor
   await expect(page.locator('#color-value')).toHaveValue('#171717');
   await expect(page.locator('#drawing > svg > g')).toHaveAttribute('stroke', '#171717');
   await page.reload();
+  await page.locator('#settings-tab-appearance').click();
   await expect(page.locator('#background-value')).toHaveValue('#58CAA1');
   await expect(page.locator('#background-palette [data-color="#58caa1"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#background-palette [data-color="#123456"]')).toHaveCount(0);
@@ -115,6 +117,7 @@ test('protects transparency from pointer and keyboard holds even when all other 
   await expect(transparent).toBeFocused();
   await expect(page.locator('#palette .swatch')).toHaveCount(5);
   await page.reload();
+  await page.locator('#settings-tab-appearance').click();
   await expect(page.locator('#background-palette .swatch')).toHaveCount(1);
   await expect(transparent).toHaveAttribute('aria-pressed', 'true');
 });
@@ -127,6 +130,7 @@ test('validates saved backgrounds and always restores the protected transparent 
     localStorage.setItem('ink.draft.v1', JSON.stringify({ settings: { background: '#AABBCC' } }));
   });
   await page.reload();
+  await page.locator('#settings-tab-appearance').click();
   await expect(page.locator('#background-palette .swatch')).toHaveCount(2);
   await expect(page.locator('#background-value')).toHaveValue('#AABBCC');
   await expect(page.locator('#drawing > svg > rect')).toHaveAttribute('fill', '#aabbcc');
@@ -136,6 +140,7 @@ test('validates saved backgrounds and always restores the protected transparent 
     localStorage.setItem('ink.draft.v1', JSON.stringify({ settings: { background: 'url(https://example.com)' } }));
   });
   await page.reload();
+  await page.locator('#settings-tab-appearance').click();
   await expect(page.locator('#background-palette .swatch')).toHaveCount(3);
   await expect(page.locator('#background-value')).toHaveValue('透明');
   await expect(page.locator('#drawing > svg > rect')).toHaveCount(0);
@@ -147,6 +152,7 @@ test('keeps background selection, saving and deletion working without storage', 
     Storage.prototype.setItem = () => { throw new Error('Storage unavailable'); };
   });
   await page.reload();
+  await page.locator('#settings-tab-appearance').click();
   await page.locator('#background').fill('#123456');
   const saved = page.locator('#background-palette [data-color="#123456"]');
   await expect(saved).toHaveAttribute('aria-pressed', 'true');

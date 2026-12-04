@@ -28,6 +28,12 @@ export const colorKeys = Object.keys(colorSettings) as ColorSetting[];
 export const gradientTargets = ['ink', 'background'] as const;
 export type GradientTarget = typeof gradientTargets[number];
 
+const settingsTabs = [
+  { id: 'typography', label: 'settings.typography' },
+  { id: 'appearance', label: 'settings.appearance' },
+  { id: 'writing', label: 'settings.writing' },
+] as const;
+
 function copy(key: MessageKey): string {
   return `<span data-i18n="${key}">${t(key)}</span>`;
 }
@@ -92,49 +98,51 @@ export function workspaceMarkup(): string {
   <main>
     <h1 class="sr-only" data-i18n="app.description">${t('app.description')}</h1>
     <div class="workspace">
-      <section class="editor" aria-labelledby="text-title">
-        <div class="panel-heading">
-          <h2 id="text-title" class="panel-title">${icons.type}${copy('text.label')}</h2>
-          <span id="count" class="muted"></span>
-        </div>
-        <div class="text-panel">
-          <label class="sr-only" for="text" data-i18n="text.label">${t('text.label')}</label>
-          <div class="text-editor">
-            <div id="text-marks" aria-hidden="true"></div>
-            <textarea id="text" spellcheck="false" data-i18n-placeholder="text.placeholder" placeholder="${t('text.placeholder')}" aria-describedby="selection-note warning"></textarea>
+      <div class="composition">
+        <section class="editor" aria-labelledby="text-title">
+          <div class="panel-heading">
+            <h2 id="text-title" class="panel-title">${icons.type}${copy('text.label')}</h2>
+            <span id="count" class="muted"></span>
           </div>
-          <div class="inline-actions">
-            <p id="selection-note" class="selection-note"></p>
-            <button id="clear-formatting" class="text-button" type="button" hidden>${copy('studio.clearFormatting')}</button>
+          <div class="text-panel">
+            <label class="sr-only" for="text" data-i18n="text.label">${t('text.label')}</label>
+            <div class="text-editor">
+              <div id="text-marks" aria-hidden="true"></div>
+              <textarea id="text" spellcheck="false" data-i18n-placeholder="text.placeholder" placeholder="${t('text.placeholder')}" aria-describedby="selection-note warning"></textarea>
+            </div>
+            <div class="inline-actions">
+              <p id="selection-note" class="selection-note"></p>
+              <button id="clear-formatting" class="text-button" type="button" hidden>${copy('studio.clearFormatting')}</button>
+            </div>
+            <p id="warning" class="warning" role="status" hidden></p>
           </div>
-          <p id="warning" class="warning" role="status" hidden></p>
-        </div>
-      </section>
-      <section class="preview-panel" data-i18n-aria-label="preview.label" aria-label="${t('preview.label')}">
-        <div class="panel-heading preview-heading">
-          <h2 class="panel-title">${icons.canvas}${copy('preview.label')}</h2>
-          <span id="canvas-size" class="canvas-size muted"></span>
-        </div>
-        <div class="canvas-preview">
-          <div class="paper-area"><div id="paper" class="paper checkered"><div id="drawing" class="drawing"></div><div id="empty" class="empty-state"><span id="empty-message">${t('preview.loading')}</span><button id="retry" type="button" data-i18n="preview.retry" hidden>${t('preview.retry')}</button></div></div></div>
-        </div>
-        <div class="transport">
-          <button id="play-toggle" class="replay-control play-control" type="button" disabled>${icons.play}</button>
-          <button id="replay" class="replay-control" type="button" data-i18n-aria-label="player.replay" data-i18n-title="player.replay" aria-label="${t('player.replay')}" title="${t('player.replay')}" disabled>${icons.replay}</button>
-          <input id="seek" type="range" min="0" max="1" step="any" value="0" data-i18n-aria-label="studio.playhead" aria-label="${t('studio.playhead')}" disabled />
-          <output id="timecode" for="seek" aria-live="off"></output>
-        </div>
-        <div class="preview-actions">
-          <div class="export-controls">
-            <button id="export" class="preview-control" type="button" data-format="svg" data-mode="animated" disabled>${icons.download}<span data-i18n="export.animated">${t('export.animated')}</span></button>
-            <button id="export-static" class="preview-control" type="button" data-format="svg" data-mode="static" disabled>${icons.download}<span data-i18n="export.static">${t('export.static')}</span></button>
-            <button id="export-png" class="preview-control" type="button" data-format="png" data-mode="static" disabled>${icons.download}<span data-i18n="export.png">${t('export.png')}</span></button>
-            <button id="export-gif" class="preview-control" type="button" data-format="gif" data-mode="animated" disabled>${icons.download}<span data-i18n="export.gif">${t('export.gif')}</span></button>
-            <button id="export-video" class="preview-control" type="button" data-format="video" data-mode="animated" data-i18n-title="export.videoHint" title="${t('export.videoHint')}" disabled>${icons.download}<span data-i18n="export.video">${t('export.video')}</span></button>
+        </section>
+        <section class="preview-panel" data-i18n-aria-label="preview.label" aria-label="${t('preview.label')}">
+          <div class="panel-heading preview-heading">
+            <h2 class="panel-title">${icons.canvas}${copy('preview.label')}</h2>
+            <span id="canvas-size" class="canvas-size muted"></span>
           </div>
-          <span id="status" class="preview-status" role="status">${t('preview.loading')}</span>
-        </div>
-      </section>
+          <div class="canvas-preview">
+            <div class="paper-area"><div id="paper" class="paper checkered"><div id="drawing" class="drawing"></div><div id="empty" class="empty-state"><span id="empty-message">${t('preview.loading')}</span><button id="retry" type="button" data-i18n="preview.retry" hidden>${t('preview.retry')}</button></div></div></div>
+          </div>
+          <div class="transport">
+            <button id="play-toggle" class="replay-control play-control" type="button" disabled>${icons.play}</button>
+            <button id="replay" class="replay-control" type="button" data-i18n-aria-label="player.replay" data-i18n-title="player.replay" aria-label="${t('player.replay')}" title="${t('player.replay')}" disabled>${icons.replay}</button>
+            <input id="seek" type="range" min="0" max="1" step="any" value="0" data-i18n-aria-label="studio.playhead" aria-label="${t('studio.playhead')}" disabled />
+            <output id="timecode" for="seek" aria-live="off"></output>
+          </div>
+          <div class="preview-actions">
+            <div class="export-controls">
+              <button id="export" class="preview-control" type="button" data-format="svg" data-mode="animated" disabled>${icons.download}<span data-i18n="export.animated">${t('export.animated')}</span></button>
+              <button id="export-static" class="preview-control" type="button" data-format="svg" data-mode="static" disabled>${icons.download}<span data-i18n="export.static">${t('export.static')}</span></button>
+              <button id="export-png" class="preview-control" type="button" data-format="png" data-mode="static" disabled>${icons.download}<span data-i18n="export.png">${t('export.png')}</span></button>
+              <button id="export-gif" class="preview-control" type="button" data-format="gif" data-mode="animated" disabled>${icons.download}<span data-i18n="export.gif">${t('export.gif')}</span></button>
+              <button id="export-video" class="preview-control" type="button" data-format="video" data-mode="animated" data-i18n-title="export.videoHint" title="${t('export.videoHint')}" disabled>${icons.download}<span data-i18n="export.video">${t('export.video')}</span></button>
+            </div>
+            <span id="status" class="preview-status" role="status">${t('preview.loading')}</span>
+          </div>
+        </section>
+      </div>
       <section class="inspector" aria-labelledby="inspector-title">
         <div class="panel-heading">
           <h2 id="inspector-title" class="panel-title">${icons.settings}${copy('studio.inspector')}</h2>
@@ -143,9 +151,11 @@ export function workspaceMarkup(): string {
           <span id="format-scope"></span>
           <button id="change-scope" class="text-button" type="button" hidden></button>
         </div>
-        <div class="settings-grid">
-          <section class="settings-group" aria-labelledby="typography-title">
-            <h3 id="typography-title" class="group-title">${icons.type}<span data-i18n="settings.typography">${t('settings.typography')}</span></h3>
+        <div id="settings-tabs" class="settings-tabs" role="tablist" aria-labelledby="inspector-title">
+          ${settingsTabs.map(({ id, label }, index) => `<button type="button" id="settings-tab-${id}" role="tab" aria-controls="settings-panel-${id}" aria-selected="${index === 0}" tabindex="${index === 0 ? 0 : -1}">${copy(label)}</button>`).join('')}
+        </div>
+        <div class="settings-panels">
+          <section id="settings-panel-typography" class="settings-group" role="tabpanel" aria-labelledby="settings-tab-typography">
             <div class="group-fields">
               <div class="field"><label for="font" data-i18n="font.label">${t('font.label')}</label><select id="font">${fonts.map(font => `<option value="${font.id}" data-i18n="${font.nameKey}">${t(font.nameKey)}</option>`).join('')}</select></div>
               <div class="paired-controls">
@@ -161,8 +171,7 @@ export function workspaceMarkup(): string {
               </div>
             </div>
           </section>
-          <section class="settings-group appearance-group" aria-labelledby="appearance-title">
-            <h3 id="appearance-title" class="group-title">${icons.palette}<span data-i18n="settings.appearance">${t('settings.appearance')}</span></h3>
+          <section id="settings-panel-appearance" class="settings-group appearance-group" role="tabpanel" aria-labelledby="settings-tab-appearance" hidden>
             <div class="group-fields">
               ${colorControl('color')}
               ${gradientControl('ink')}
@@ -180,8 +189,7 @@ export function workspaceMarkup(): string {
               </div>
             </div>
           </section>
-          <section class="settings-group writing-group" aria-labelledby="writing-title">
-            <h3 id="writing-title" class="group-title">${icons.settings}<span data-i18n="settings.writing">${t('settings.writing')}</span></h3>
+          <section id="settings-panel-writing" class="settings-group writing-group" role="tabpanel" aria-labelledby="settings-tab-writing" hidden>
             <div class="group-fields">
               ${numericControl('speed')}
               <div class="playback-options">

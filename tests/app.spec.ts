@@ -21,8 +21,11 @@ test('editing updates preview, settings, playback and SVG downloads', async ({ p
   expect(await drawing.evaluate((svg: SVGSVGElement) => svg.animationsPaused())).toBe(false);
   expect(await drawing.evaluate((svg: SVGSVGElement) => svg.getCurrentTime())).toBeLessThan(1);
   await expect.poll(() => drawing.evaluate((svg: SVGSVGElement) => svg.getCurrentTime())).toBeGreaterThan(0.05);
+  await page.locator('#settings-tab-writing').click();
   await page.locator('#speed').fill('2');
+  await page.locator('#settings-tab-typography').click();
   await page.locator('#strokeWidth').fill('3');
+  await page.locator('#settings-tab-appearance').click();
   await page.locator('[data-color="#ff677d"]').click();
   await expect(page.locator('#export')).toBeEnabled();
   await expect(page.locator('#drawing > svg > g')).toHaveAttribute('stroke', '#ff677d');
@@ -63,7 +66,8 @@ test('empty and unsupported input prevent exporting; draft survives reload', asy
   await expect(page.locator('#drawing title')).toHaveText('A saved thought.');
 });
 
-test('smooth looping locks playback and preserves its always-visible settings after reload', async ({ page }) => {
+test('smooth looping locks playback and preserves its settings after reload', async ({ page }) => {
+  await page.locator('#settings-tab-writing').click();
   await expect(page.locator('#erase')).not.toBeChecked();
   await expect(page.locator('#erase')).toHaveAccessibleName('平滑循环');
   await expect(page.locator('#erase-settings')).toBeVisible();
@@ -92,6 +96,7 @@ test('smooth looping locks playback and preserves its always-visible settings af
   await expect(page.locator('#drawing [repeatCount="indefinite"]').first()).toBeAttached();
   await page.reload();
   await expect(page.locator('#export')).toBeEnabled();
+  await page.locator('#settings-tab-writing').click();
   await expect(page.locator('#erase')).toBeChecked();
   await expect(page.locator('#loop')).toBeChecked();
   await expect(page.locator('#loop')).toBeDisabled();
@@ -136,6 +141,7 @@ test('older drafts with erasing on and looping off restore with looping enabled 
 });
 
 test('compact hold inputs accept zero, normalize values and keep keyboard editing available', async ({ page }) => {
+  await page.locator('#settings-tab-writing').click();
   await page.locator('#erase').focus();
   await page.keyboard.press('Space');
   await expect(page.locator('#erase-settings')).toBeVisible();
@@ -166,6 +172,7 @@ test('compact hold inputs accept zero, normalize values and keep keyboard editin
   await page.locator('#blankDuration-value').press('Tab');
   await expect(page.locator('#export')).toBeEnabled();
   await page.reload();
+  await page.locator('#settings-tab-writing').click();
   await expect(page.locator('#holdDuration-value')).toHaveValue('0');
   await expect(page.locator('#blankDuration-value')).toHaveValue('0');
   await page.locator('#erase').focus();
@@ -184,6 +191,7 @@ for (const width of [1440, 768, 601, 375, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.locator('#text').fill('Hello');
+    await page.locator('#settings-tab-writing').click();
     await page.locator('#erase').check();
     await expect(page.locator('#export')).toBeEnabled();
     for (const key of ['eraseSpeed', 'holdDuration', 'blankDuration']) {
@@ -209,6 +217,7 @@ for (const width of [1440, 768, 601, 375, 320]) {
 for (const format of ['png', 'gif']) {
   test(`${format.toUpperCase()} downloads without showing a success message`, async ({ page }, testInfo) => {
     await page.locator('#text').fill('Hi');
+    await page.locator('#settings-tab-writing').click();
     await page.locator('#speed').fill('3');
     await expect(page.locator(`#export-${format}`)).toBeEnabled();
     const downloadEvent = page.waitForEvent('download');
@@ -251,6 +260,7 @@ test('editing during a raster export keeps exports disabled and restores current
 
 test('video downloads and leaves the success status empty', async ({ page }, testInfo) => {
   await page.locator('#text').fill('Hi');
+  await page.locator('#settings-tab-writing').click();
   await page.locator('#speed').fill('3');
   const button = page.getByRole('button', { name: '视频', exact: true });
   await expect(button).toBeEnabled();
@@ -290,6 +300,7 @@ test('video download falls back to a correctly named WebM when MP4 recording is 
     MediaRecorder.isTypeSupported = type => type.startsWith('video/webm') && supported(type);
   });
   await page.locator('#text').fill('Hi');
+  await page.locator('#settings-tab-writing').click();
   await page.locator('#speed').fill('3');
   await expect(page.locator('#export-video')).toBeEnabled();
   const downloadEvent = page.waitForEvent('download');
@@ -313,15 +324,17 @@ test('a video encoder error restores export controls and shows the existing fail
 });
 
 test('numeric settings update the preview, survive reload and stay in sync with sliders', async ({ page }) => {
+  await page.locator('#settings-tab-writing').click();
   await page.locator('#erase').check();
   const controls = [
-    { key: 'fontSize', label: '字号', value: '64', sliderValue: '72' },
-    { key: 'lineHeight', label: '行距', value: '2.15', sliderValue: '1.9' },
-    { key: 'speed', label: '书写速度', value: '1.75', sliderValue: '2.5' },
-    { key: 'eraseSpeed', label: '擦除速度', value: '1.75', sliderValue: '2.5' },
-    { key: 'strokeWidth', label: '笔画粗细', value: '2.6', sliderValue: '3.1' },
+    { tab: 'typography', key: 'fontSize', label: '字号', value: '64', sliderValue: '72' },
+    { tab: 'typography', key: 'lineHeight', label: '行距', value: '2.15', sliderValue: '1.9' },
+    { tab: 'typography', key: 'strokeWidth', label: '笔画粗细', value: '2.6', sliderValue: '3.1' },
+    { tab: 'writing', key: 'speed', label: '书写速度', value: '1.75', sliderValue: '2.5' },
+    { tab: 'writing', key: 'eraseSpeed', label: '擦除速度', value: '1.75', sliderValue: '2.5' },
   ];
-  for (const { key, label, value } of controls) {
+  for (const { tab, key, label, value } of controls) {
+    await page.locator(`#settings-tab-${tab}`).click();
     const previous = await page.locator('#drawing > svg').innerHTML();
     const input = page.getByRole('spinbutton', { name: label, exact: true });
     await input.fill(value);
@@ -350,7 +363,8 @@ test('numeric settings update the preview, survive reload and stay in sync with 
   }, data);
   expect(exportedPreview).toBe(preview);
 
-  for (const { key, sliderValue } of controls) {
+  for (const { tab, key, sliderValue } of controls) {
+    await page.locator(`#settings-tab-${tab}`).click();
     await page.locator(`#${key}`).fill(sliderValue);
     await expect(page.locator(`#${key}-value`)).toHaveValue(sliderValue);
   }
@@ -360,15 +374,17 @@ test('numeric settings update the preview, survive reload and stay in sync with 
 });
 
 test('numeric settings preserve unfinished input and normalize committed values', async ({ page }) => {
+  await page.locator('#settings-tab-writing').click();
   await page.locator('#erase').check();
   const controls = [
-    { key: 'fontSize', min: '28', max: '96', unaligned: '65.4', rounded: '65' },
-    { key: 'lineHeight', min: '1.3', max: '2.4', unaligned: '1.33', rounded: '1.35' },
-    { key: 'speed', min: '0.25', max: '3', unaligned: '1.37', rounded: '1.25' },
-    { key: 'eraseSpeed', min: '0.25', max: '3', unaligned: '1.37', rounded: '1.25' },
-    { key: 'strokeWidth', min: '0.8', max: '4', unaligned: '1.86', rounded: '1.9' },
+    { tab: 'typography', key: 'fontSize', min: '28', max: '96', unaligned: '65.4', rounded: '65' },
+    { tab: 'typography', key: 'lineHeight', min: '1.3', max: '2.4', unaligned: '1.33', rounded: '1.35' },
+    { tab: 'typography', key: 'strokeWidth', min: '0.8', max: '4', unaligned: '1.86', rounded: '1.9' },
+    { tab: 'writing', key: 'speed', min: '0.25', max: '3', unaligned: '1.37', rounded: '1.25' },
+    { tab: 'writing', key: 'eraseSpeed', min: '0.25', max: '3', unaligned: '1.37', rounded: '1.25' },
   ];
-  for (const { key, min, max, unaligned, rounded } of controls) {
+  for (const { tab, key, min, max, unaligned, rounded } of controls) {
+    await page.locator(`#settings-tab-${tab}`).click();
     const input = page.locator(`#${key}-value`);
     const slider = page.locator(`#${key}`);
     const initial = await input.inputValue();
@@ -397,6 +413,7 @@ test('numeric settings preserve unfinished input and normalize committed values'
 });
 
 test('hex color editing updates the picker, preview, saved draft and SVG export', async ({ page }) => {
+  await page.locator('#settings-tab-appearance').click();
   const hexInput = page.getByRole('textbox', { name: '十六进制笔画颜色' });
   const picker = page.getByLabel('自定义笔画颜色', { exact: true });
   const ink = page.locator('#drawing > svg > g');
@@ -414,6 +431,7 @@ test('hex color editing updates the picker, preview, saved draft and SVG export'
   await hexInput.press('Enter');
   await expect(hexInput).toHaveValue('#ABC123');
   await page.reload();
+  await page.locator('#settings-tab-appearance').click();
   await expect(hexInput).toHaveValue('#ABC123');
   await expect(picker).toHaveValue('#abc123');
   await expect(ink).toHaveAttribute('stroke', '#abc123');
@@ -429,6 +447,7 @@ test('hex color editing updates the picker, preview, saved draft and SVG export'
 });
 
 test('hex editing accepts shorthand, preserves valid colors and stays in sync with color controls', async ({ page }) => {
+  await page.locator('#settings-tab-appearance').click();
   const hexInput = page.locator('#color-value');
   const picker = page.locator('#color');
   const ink = page.locator('#drawing > svg > g');
@@ -454,6 +473,7 @@ test('hex editing accepts shorthand, preserves valid colors and stays in sync wi
   await hexInput.press('Escape');
   await expect(hexInput).toHaveValue('#FF66AA');
   await page.reload();
+  await page.locator('#settings-tab-appearance').click();
   await expect(hexInput).toHaveValue('#FF66AA');
   await expect(ink).toHaveAttribute('stroke', '#ff66aa');
 
@@ -477,8 +497,10 @@ test('mobile has no horizontal overflow and transparent export preserves the bac
   await expect(page.locator('#export')).toBeEnabled();
   await page.locator('#lineHeight').fill('2');
   await expect(page.locator('#lineHeight-value')).toHaveValue('2');
-  await page.locator('#background-palette [data-color="transparent"]').click();
   await page.getByRole('button', { name: '居中', exact: true }).click();
+  await page.locator('#settings-tab-appearance').click();
+  await page.locator('#background-palette [data-color="transparent"]').click();
+  await page.locator('#settings-tab-writing').click();
   await page.locator('#loop').check();
   await expect(page.locator('#export')).toBeEnabled();
   await expect(page.locator('#drawing > svg > rect')).toHaveCount(0);
@@ -491,7 +513,9 @@ for (const width of [1440, 760, 375, 320]) {
   test(`replay stays reachable below short and tall drawings at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.locator('#settings-tab-appearance').click();
     await page.locator('#background-palette [data-color="#ffffff"]').click();
+    await page.locator('#settings-tab-typography').click();
     const replay = page.getByRole('button', { name: '重新播放', exact: true });
     await expect(replay).toHaveAttribute('title', '重新播放');
 
@@ -520,7 +544,7 @@ for (const width of [1440, 760, 375, 320]) {
   });
 }
 
-for (const width of [1440, 900, 701, 700, 375, 320]) {
+for (const width of [1440, 900, 821, 820, 375, 320]) {
   test(`workstation panels and controls fit at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -533,26 +557,21 @@ for (const width of [1440, 900, 701, 700, 375, 320]) {
       panels => panels.map(panel => panel.getBoundingClientRect().toJSON() as Pick<DOMRect, 'x' | 'y' | 'width' | 'height'>),
     );
 
-    if (width >= 1120) {
-      expect(previewBox.x).toBeGreaterThan(editorBox.x + editorBox.width);
+    expect(previewBox.y).toBeGreaterThan(editorBox.y + editorBox.height);
+    expect(previewBox.x).toBeCloseTo(editorBox.x, 1);
+    expect(previewBox.width).toBeCloseTo(editorBox.width, 1);
+    if (width > 820) {
       expect(inspectorBox.x).toBeGreaterThan(previewBox.x + previewBox.width);
-      expect(previewBox.y).toBeCloseTo(editorBox.y, 1);
       expect(inspectorBox.y).toBeCloseTo(editorBox.y, 1);
-    } else if (width > 700) {
-      expect(previewBox.x).toBeGreaterThan(editorBox.x + editorBox.width);
-      expect(previewBox.y).toBeCloseTo(editorBox.y, 1);
-      expect(inspectorBox.y).toBeGreaterThan(previewBox.y + previewBox.height);
     } else {
-      expect(editorBox.y).toBeGreaterThan(previewBox.y + previewBox.height);
-      expect(inspectorBox.y).toBeGreaterThan(editorBox.y + editorBox.height);
-      expect(editorBox.width).toBeCloseTo(previewBox.width, 1);
+      expect(inspectorBox.y).toBeGreaterThan(previewBox.y + previewBox.height);
       expect(inspectorBox.width).toBeCloseTo(previewBox.width, 1);
     }
 
     await expect(editor.locator('textarea')).toBeVisible();
     await expect(preview.getByRole('heading')).toBeVisible();
     await expect(inspector.getByRole('heading', { level: 2 })).toBeVisible();
-    for (const id of ['lineHeight', 'alignment', 'background', 'loop', 'color-value', 'fontSize-value', 'lineHeight-value', 'speed-value', 'strokeWidth-value']) {
+    for (const id of ['lineHeight', 'alignment', 'fontSize-value', 'lineHeight-value', 'strokeWidth-value']) {
       await expect(inspector.locator(`#${id}`)).toBeVisible();
     }
     for (const button of await inspector.locator('#alignment button').all()) {
@@ -573,7 +592,19 @@ for (const width of [1440, 900, 701, 700, 375, 320]) {
         expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width);
       }
     }
+    for (const tab of ['appearance', 'writing']) {
+      await page.locator(`#settings-tab-${tab}`).click();
+      await expect(inspector.getByRole('tabpanel')).toHaveCount(1);
+      const controls = inspector.getByRole('tabpanel').locator('input:visible, button:visible');
+      for (const control of await controls.all()) {
+        const box = (await control.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(inspectorBox.x);
+        expect(box.x + box.width).toBeLessThanOrEqual(inspectorBox.x + inspectorBox.width);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
 
+    await page.locator('#settings-tab-typography').click();
     await page.screenshot({ path: testInfo.outputPath('layout.png'), fullPage: true });
   });
 }

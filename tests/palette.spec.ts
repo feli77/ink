@@ -6,6 +6,7 @@ test.use({ locale: 'zh-CN' });
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#export')).toBeEnabled();
+  await page.locator('#settings-tab-appearance').click();
 });
 
 async function pressSwatch(page: Page, button: Locator): Promise<void> {
@@ -45,6 +46,7 @@ test('saves only the committed picker color, deduplicates it and restores it aft
   await picker.dispatchEvent('change');
   await expect(swatches).toHaveCount(6);
   await page.reload();
+  await page.locator('#settings-tab-appearance').click();
   await expect(swatches).toHaveCount(6);
   await expect(page.locator('#color-value')).toHaveValue('#58CAA1');
   await expect(page.locator('#palette .swatch[data-color="#123456"]')).toHaveCount(0);
@@ -111,6 +113,7 @@ test('shows a centered cross and clockwise inner ring, then smoothly reverses an
 test('deletes on a completed hold, suppresses the release click and preserves an empty palette', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('ink.palette.v1', JSON.stringify(['#a8e6cf', '#dcedc1'])));
   await page.reload();
+  await page.locator('#settings-tab-appearance').click();
   const first = page.locator('#palette .swatch[data-color="#a8e6cf"]');
   await first.click();
   await expect(page.locator('#export')).toBeEnabled();
@@ -120,11 +123,13 @@ test('deletes on a completed hold, suppresses the release click and preserves an
   await expect(page.locator('#palette .swatch')).toHaveCount(1);
   expect(await drawing.evaluate(element => element === document.querySelector('#drawing > svg'))).toBe(true);
   await page.reload();
+  await page.locator('#settings-tab-appearance').click();
   await expect(page.locator('#palette .swatch')).toHaveCount(1);
   await removeSwatch(page, page.locator('#palette .swatch'));
   await expect(page.locator('#color')).toBeFocused();
   await expect(page.locator('#color-value')).toHaveValue('#A8E6CF');
   await page.reload();
+  await page.locator('#settings-tab-appearance').click();
   await expect(page.locator('#palette .swatch')).toHaveCount(0);
   const hex = page.locator('#color-value');
   await hex.focus();
@@ -181,12 +186,14 @@ test('validates saved palettes and recovers from malformed storage', async ({ pa
     '#AABBCC', '#aabbcc', '#243042', 'url(https://example.com)', '<img src=x>', null, 123,
   ])));
   await page.reload();
+  await page.locator('#settings-tab-appearance').click();
   await expect(page.locator('#palette .swatch')).toHaveCount(2);
   await expect(page.locator('#palette .swatch').first()).toHaveAttribute('data-color', '#aabbcc');
   await expect(page.locator('#palette .swatch').last()).toHaveAttribute('data-color', '#243042');
   await expect(page.locator('#palette img')).toHaveCount(0);
   await page.evaluate(() => localStorage.setItem('ink.palette.v1', '{broken'));
   await page.reload();
+  await page.locator('#settings-tab-appearance').click();
   await expect(page.locator('#palette .swatch')).toHaveCount(5);
   await expect(page.locator('#export')).toBeEnabled();
 });
@@ -197,6 +204,7 @@ test('auto-save and hold deletion still work when local storage is unavailable',
     Storage.prototype.setItem = () => { throw new Error('Storage unavailable'); };
   });
   await page.reload();
+  await page.locator('#settings-tab-appearance').click();
   await page.locator('#color').fill('#123456');
   await expect(page.locator('#palette .swatch')).toHaveCount(6);
   await expect(page.locator('#export')).toBeEnabled();
@@ -237,6 +245,7 @@ for (const width of [1440, 900, 375, 320]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await removeSwatch(page, page.locator('#palette .swatch[data-color="#6789ab"]'));
     await page.reload();
+    await page.locator('#settings-tab-appearance').click();
     await expect(swatches).toHaveCount(11);
   });
 }
